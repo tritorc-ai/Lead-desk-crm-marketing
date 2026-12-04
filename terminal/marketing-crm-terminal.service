@@ -1,0 +1,28 @@
+# Read-only Marketing Terminal API. Separate service and port: the Marketing CRM service is never touched.
+[Unit]
+Description=Marketing CRM - read-only Terminal API
+After=network-online.target
+
+[Service]
+Type=simple
+User=crm
+Group=crm
+WorkingDirectory=/opt/marketing-crm-terminal
+EnvironmentFile=/etc/marketing-crm-terminal.env
+Environment=NODE_ENV=production
+Environment=TERMINAL_PORT=3312
+Environment=TERMINAL_HOST=127.0.0.1
+Environment=CRM_DATA=/var/lib/marketing-crm
+Environment=CRM_SHARED=/opt/marketing-crm/public/shared.js
+ExecStart=/usr/bin/node /opt/marketing-crm-terminal/terminal.js
+Restart=always
+RestartSec=5
+MemoryMax=200M
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadOnlyPaths=/var/lib/marketing-crm /opt/marketing-crm
+
+[Install]
+WantedBy=multi-user.target
