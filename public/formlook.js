@@ -51,13 +51,13 @@ function flChips(hidden, rec) { // short multi-choice lists: one chip per choice
     const lostOpts = () => (((typeof S !== 'undefined' && S.M && S.M.lists) || {})['Lost Reason']) || [];
     const lostBtn = () => lostEl.parentNode.querySelector('.msb[data-ms]');
     const draw2 = () => { const on = isLost(); box.hidden = on; box2.hidden = !on; if (span) span.textContent = on ? 'Lost Reason' : orig; if (!on) return; const have = CRM.splitMulti(lostEl.value), lo = lostOpts(), all = lo.concat(have.filter(v => !lo.includes(v))); box2.innerHTML = all.map(v => `<button type="button" aria-pressed="${have.includes(v)}" class="${have.includes(v) ? 'on' : ''}"${btn.disabled ? ' disabled' : ''}>${flEsc(v)}</button>`).join(''); };
-    box2.onclick = e => { const b = e.target.closest('button'); if (!b || btn.disabled) return; const v = b.textContent, have = CRM.splitMulti(lostEl.value); lostEl.value = CRM.joinMulti(have.includes(v) ? have.filter(x => x !== v) : have.concat(v)); const lb = lostBtn(); if (lb) lb.innerHTML = flEsc(lostEl.value) || '<span class="mut">choose…</span>'; flFire(lostEl); draw2(); };
+    box2.onclick = e => { const b = e.target.closest('button'); if (!b || btn.disabled) return; const v = b.textContent, have = CRM.splitMulti(lostEl.value); lostEl.value = CRM.joinMulti(have.includes(v) ? have.filter(x => x !== v) : have.concat(v)); const lb = lostBtn(); if (lb) lb.innerHTML = flEsc(lostEl.value) || '<span class="mut">choose\u2026</span>'; flFire(lostEl); draw2(); };
     frm.addEventListener('change', e => { if (e.target && (e.target.name === 'Disposition' || e.target.name === 'Lost Disposition After Quotation')) draw2(); });
     lostEl.addEventListener('input', draw2); draw2();
   }
   if (hidden.name === 'Rejected Reason' && frm) frm.addEventListener('change', e => { // changing the disposition: drop reasons that belong to the other kind, show the right list
     if (!e.target || e.target.name !== 'Disposition') return; const o = cur();
-    if (/^(junk|unqual)/i.test(e.target.value || '')) { const keep = CRM.splitMulti(hidden.value).filter(v => o.includes(v)); if (keep.length !== CRM.splitMulti(hidden.value).length) { hidden.value = CRM.joinMulti(keep); btn.innerHTML = flEsc(hidden.value) || '<span class="mut">choose…</span>'; flFire(hidden); } }
+    if (/^(junk|unqual)/i.test(e.target.value || '')) { const keep = CRM.splitMulti(hidden.value).filter(v => o.includes(v)); if (keep.length !== CRM.splitMulti(hidden.value).length) { hidden.value = CRM.joinMulti(keep); btn.innerHTML = flEsc(hidden.value) || '<span class="mut">choose\u2026</span>'; flFire(hidden); } }
     draw();
   });
   btn.hidden = true; btn.after(box);

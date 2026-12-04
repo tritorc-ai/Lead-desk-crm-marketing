@@ -376,7 +376,7 @@
       const v = m.agg === 'n' ? 1 : m.val(l); if (!isFinite(v)) continue;
       if ((l.Date || '') >= ctx.per.from) nw += v; else ca += v;
     }
-    const f = x => (m.money ? '₹' + C.compact(x) : Math.round(x).toLocaleString('en-IN'));
+    const f = x => (m.money ? '\u20b9' + C.compact(x) : Math.round(x).toLocaleString('en-IN'));
     return `<div class="ksub"><span title="From leads received in this period"><i>This period's leads</i><b>${f(nw)}</b></span><span title="From leads received before this period but quoted / converted in it"><i>Earlier leads</i><b>${f(ca)}</b></span></div>`;
   }
   function kpis(ctx) {
