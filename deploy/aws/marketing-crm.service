@@ -1,0 +1,33 @@
+# systemd service for the Marketing CRM. setup-ubuntu.sh copies this to /etc/systemd/system/
+[Unit]
+Description=Marketing CRM (Tritorc / Ozat)
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=crm
+Group=crm
+WorkingDirectory=/opt/marketing-crm
+# The CRM listens only on this machine; Caddy (in front) gives the outside world HTTPS.
+Environment=NODE_ENV=production
+Environment=PORT=3311
+Environment=HOST=127.0.0.1
+Environment=TRUST_PROXY=1
+Environment=CRM_DATA=/var/lib/marketing-crm
+# Dates ("today", overdue follow-ups, financial year) follow this time zone. Change it if the team works elsewhere.
+Environment=TZ=Asia/Kolkata
+# Outgoing calls (Brevo, Anthropic, ERPNext) use IPv4, so they come from the static IP that services such as Brevo have on their allow-list.
+Environment=NODE_OPTIONS=--dns-result-order=ipv4first
+ExecStart=/usr/bin/node server.js
+Restart=always
+RestartSec=5
+# Hardening: the program may only write into its data folder
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/marketing-crm
+
+[Install]
+WantedBy=multi-user.target

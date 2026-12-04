@@ -1,0 +1,16 @@
+# Caddy: HTTPS in front of the CRM. The certificate is obtained and renewed automatically (Let's Encrypt).
+# setup-ubuntu.sh replaces CRM_DOMAIN with your address, e.g. crm.tritorc.com
+CRM_DOMAIN {
+	encode gzip
+	request_body {
+		max_size 100MB
+	}
+	header {
+		Strict-Transport-Security "max-age=31536000"
+		X-Content-Type-Options "nosniff"
+		X-Frame-Options "SAMEORIGIN"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	reverse_proxy 127.0.0.1:3311
+}
