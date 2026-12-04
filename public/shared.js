@@ -188,7 +188,7 @@
   const DISP_ALIAS = {
     'lost order': 'Order Lost', 'order lost': 'Order Lost', 'sale': 'Order Won', 'order won': 'Order Won',
     'quotation sent': 'Quotation Sent', 'feedback pending': 'Feedback Pending', 'contact established': 'Contact Established',
-    'contacted already': 'Contact Established', 'contacted earlier': 'Contact Established', 'rejected': 'Rejected',
+    'contacted already': 'Contact Established', 'contacted earlier': 'Contact Established', 'rejected': 'Rejected', 'junk': 'Junk', 'unqualified': 'Unqualified',
   };
   // older sheets used the reason as the disposition
   const DISP_TO_REJECT = { 'not in scope': 'Product/Service not in our scope', 'fraud': 'Fraud', 'technicality': 'Product Technicality' };
@@ -197,7 +197,7 @@
     'pricing model not agreed upon': 'Pricing Model issue', 'minimum order quantity': 'Our Minimum Order Quantity',
     'technical mismatch': 'Product Technicality', 'competitor checking our prices': 'Competitor',
   };
-  const LOST_ALIAS = { 'client bid failure': 'CB - Client Bid Failure', 'delay in contact': 'DC - Delay in Contact', 'delivery': 'D - Delivery', 'price': 'P - Price', 'no response from customer': 'NR - No Response', 'went to competitor': 'WC - Went to Competitor', 'future scope': 'F - Future Scope' };
+  const LOST_ALIAS = { 'client bid failure': 'Client Bid Failure', 'delay in contact': 'Delay in Contact', 'delivery': 'Delivery Expectations', 'price': 'Price Not Matching', 'no response from customer': 'No Response from Client', 'no response': 'No Response from Client', 'went to competitor': 'Went to Competitor', 'cb - client bid failure': 'Client Bid Failure', 'dc - delay in contact': 'Delay in Contact', 'd - delivery': 'Delivery Expectations', 'p - price': 'Price Not Matching', 'nr - no response': 'No Response from Client', 'wc - went to competitor': 'Went to Competitor', 'future scope': 'F - Future Scope' };
   const MAIN_ALIAS = {
     'bolting tools': 'Controlled Bolting Segment', 'bolting accesories': 'Controlled Bolting Segment', 'bolting accessories': 'Controlled Bolting Segment',
     'tube tools and accessories and services segment': 'Tube Tools', 'tube tools accesories': 'Tube Tools',

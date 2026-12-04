@@ -43,6 +43,15 @@ const SEED = JSON.parse(fs.readFileSync(path.join(ROOT, 'seed-masters.json'), 'u
 if (!store.masters) store.masters = { lists: {}, tree: SEED.tree, help: SEED.help };
 Object.keys(SEED.lists).forEach(k => { if (!store.masters.lists[k]) store.masters.lists[k] = SEED.lists[k].slice(); });
 if (!store.masters.tree) store.masters.tree = SEED.tree;
+// Disposition / lost-reason lists added in a later version: merged into the SAVED lists once. Nothing an admin added is removed;
+// the Lost Reason list is replaced only while it is still the old built-in list; lead data is never touched.
+(function mergeNewLists() {
+  const L = store.masters.lists, add = (k, items) => { L[k] = Array.isArray(L[k]) ? L[k] : []; items.forEach(v => { if (!L[k].includes(v)) L[k].push(v); }); };
+  add('Disposition', ['Junk', 'Unqualified']);
+  const OLD_LOST = ['D - Delivery', 'P - Price', 'NR - No Response', 'WC - Went to Competitor', 'F - Future Scope', 'CB - Client Bid Failure', 'DC - Delay in Contact'];
+  if (Array.isArray(L['Lost Reason']) && L['Lost Reason'].length === OLD_LOST.length && OLD_LOST.every(v => L['Lost Reason'].includes(v))) L['Lost Reason'] = SEED.lists['Lost Reason'].slice();
+  else add('Lost Reason', SEED.lists['Lost Reason']);
+})();
 // Salesperson records (Admin > Salesperson records): the starting list is the company contact list; once someone saves the screen, the saved list is used instead.
 const SALES_SEED = [
   { g: "INDIA", name: "RIZWAN KHAN", email: "rizwan@tritorc.com", phone: "", regions: "NATIONAL SALES MANAGER - PAN INDIA" },

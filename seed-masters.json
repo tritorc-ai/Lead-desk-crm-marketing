@@ -393,7 +393,9 @@
    "Quotation Sent",
    "Order Won",
    "Order Lost",
-   "Rejected"
+   "Rejected",
+   "Junk",
+   "Unqualified"
   ],
   "Junk Reason": [
    "Fraud",
@@ -408,13 +410,17 @@
    "Service Technicality"
   ],
   "Lost Reason": [
-   "D - Delivery",
-   "P - Price",
-   "NR - No Response",
-   "WC - Went to Competitor",
-   "F - Future Scope",
-   "CB - Client Bid Failure",
-   "DC - Delay in Contact"
+   "Order Closed Through Partner",
+   "Duplicate Quotation",
+   "Client Bid Failure",
+   "Went to Competitor",
+   "Delay in Contact",
+   "Requirement Hold",
+   "No Response from Client",
+   "Technically Not Suitable",
+   "Delivery Expectations",
+   "Requirement Change",
+   "Price Not Matching"
   ],
   "Yes/No": [
    "Yes",
@@ -914,7 +920,18 @@
   "WC - Went to Competitor": "Customer explicitly stated that they do not want to use our brand's product/service",
   "F - Future Scope": "Currently no requirement, but the customer said they will have one in the future",
   "CB - Client Bid Failure": "The client was given a price, added their margin and forwarded it, but failed during bidding on a tender",
-  "DC - Delay in Contact": "By the time we sent a quotation/solution, the customer had already purchased from somewhere else"
+  "DC - Delay in Contact": "By the time we sent a quotation/solution, the customer had already purchased from somewhere else",
+  "Order Closed Through Partner": "The order was closed through a partner / distributor instead of directly with us",
+  "Duplicate Quotation": "The same quotation was already raised for this customer",
+  "Client Bid Failure": "The client took our price, added their margin and failed in the tender / bid",
+  "Went to Competitor": "Customer chose a competitor brand",
+  "Delay in Contact": "By the time we sent the quotation / solution, the customer had already bought elsewhere",
+  "Requirement Hold": "The customer put the requirement on hold",
+  "No Response from Client": "Despite repeated calls, e-mails and messages there is no response",
+  "Technically Not Suitable": "Our product / service is technically not suitable for the requirement",
+  "Delivery Expectations": "We could not meet the delivery time the customer wanted",
+  "Requirement Change": "The customer changed the requirement after the quotation",
+  "Price Not Matching": "Our price did not match the customer's expectation / budget"
  },
  "fxFallback": {
   "USD": 92.86,
