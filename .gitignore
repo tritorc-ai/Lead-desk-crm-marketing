@@ -1,0 +1,46 @@
+# ---- NEVER commit: live data, secrets, backups, uploads ----
+data/
+data.json
+*.jsonl
+secrets.json
+*-secrets.json
+brevo.json
+erpnext.json
+sessions.json
+users.json
+leads.json
+prospects.json
+events.json
+maillog.json
+masters.json
+pmasters.json
+settings.json
+rates.json
+media.json
+backups/
+uploads/
+*.tar.gz
+*.zip
+*.bak
+*.bak2
+*.sql
+*.sqlite
+*.db
+# ---- environment / keys / certificates ----
+.env
+.env.*
+!.env.example
+*.env
+*.pem
+*.key
+*.crt
+*.p12
+*.pfx
+id_rsa*
+*.ppk
+# ---- misc ----
+node_modules/
+*.log
+.DS_Store
+Thumbs.db
+.claude/
