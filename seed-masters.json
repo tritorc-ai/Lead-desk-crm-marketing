@@ -1,0 +1,929 @@
+{
+ "lists": {
+  "Industry Type": [
+   "Oil and Gas",
+   "Others",
+   "Dealers",
+   "Industrial Heavy Engineering and automation",
+   "Others-Manufacturing",
+   "O&G",
+   "Project Contractor-Infrastructure",
+   "Construction",
+   "Project Contractor-O&G",
+   "Power Plant",
+   "Steel",
+   "Fertilizers & Chemical",
+   "Shipbuilding-Manufacturing",
+   "Heavy Engineering-Manufacturing",
+   "Infrastructure",
+   "Mining",
+   "Project Contractor-Power Plant",
+   "Automation",
+   "Supplier/Distributor/Trader/Contractor",
+   "Cement",
+   "Fertilizers Plants",
+   "Wind",
+   "O & G PLANT",
+   "Marine",
+   "Offshore Contractor-O&G",
+   "Offshore - O&G",
+   "PROJECT CONTACTOR-INFRASTRUCTURE",
+   "Bolted Infrastructure",
+   "Turbines-Manufacturing",
+   "Shipbuilding",
+   "Railways",
+   "Project Contractor-Fertilizers",
+   "Refinery-O&G",
+   "NOC/End Users/OEM",
+   "Valves-Manufacturing",
+   "Pipeline Contractor-O&G",
+   "Shutdown Contractor-O&G",
+   "Manufacturer-Wind Power",
+   "Project Contractor-Wind Power",
+   "Shutdown Contractor-Power Plant",
+   "water and wastewater treatment industry",
+   "High EPC",
+   "Manufacturer",
+   "Aluminium Plant"
+  ],
+  "Customer Type": [
+   "EPC",
+   "Manufacturers",
+   "Supplier/Dealers",
+   "End Users",
+   "Service/Contracting Company"
+  ],
+  "ABC Lead Qualification": [
+   "A",
+   "B",
+   "C",
+   "D"
+  ],
+  "Customer Lifetime Value": [
+   "Unidentified",
+   "$10k - $100k",
+   "$100k - $1M",
+   "$1M - $10M"
+  ],
+  "Govt / Non-Govt / Hybrid": [
+   "Government Owned",
+   "Non Government Owned",
+   "Hybrid Ownership"
+  ],
+  "Country": [
+   "Afghanistan",
+   "Albania",
+   "Algeria",
+   "Andorra",
+   "Angola",
+   "Argentina",
+   "Armenia",
+   "Australia",
+   "Austria",
+   "Azerbaijan",
+   "Bahamas",
+   "Bahrain",
+   "Bangladesh",
+   "Barbados",
+   "Belarus",
+   "Belgium",
+   "Belize",
+   "Benin",
+   "Bhutan",
+   "Bolivia",
+   "Bosnia and Herzegovina",
+   "Botswana",
+   "Brazil",
+   "Brunei",
+   "Bulgaria",
+   "Burkina Faso",
+   "Burundi",
+   "Cambodia",
+   "Cameroon",
+   "Canada",
+   "Cape Verde",
+   "Central African Republic",
+   "Chad",
+   "Chile",
+   "China",
+   "Colombia",
+   "Comoros",
+   "Congo",
+   "Costa Rica",
+   "Croatia",
+   "Cuba",
+   "Cyprus",
+   "Czechia",
+   "Democratic Republic of the Congo",
+   "Denmark",
+   "Djibouti",
+   "Dominican Republic",
+   "Ecuador",
+   "Egypt",
+   "El Salvador",
+   "Equatorial Guinea",
+   "Eritrea",
+   "Estonia",
+   "Eswatini",
+   "Ethiopia",
+   "Fiji",
+   "Finland",
+   "France",
+   "Gabon",
+   "Gambia",
+   "Georgia",
+   "Germany",
+   "Ghana",
+   "Greece",
+   "Greenland",
+   "Guatemala",
+   "Guinea",
+   "Guyana",
+   "Haiti",
+   "Honduras",
+   "Hong Kong",
+   "Hungary",
+   "Iceland",
+   "India",
+   "Indonesia",
+   "Iran",
+   "Iraq",
+   "Ireland",
+   "Israel",
+   "Italy",
+   "Ivory Coast",
+   "Jamaica",
+   "Japan",
+   "Jordan",
+   "Kazakhstan",
+   "Kenya",
+   "Kosovo",
+   "Kuwait",
+   "Kyrgyzstan",
+   "Laos",
+   "Latvia",
+   "Lebanon",
+   "Lesotho",
+   "Liberia",
+   "Libya",
+   "Lithuania",
+   "Luxembourg",
+   "Madagascar",
+   "Malawi",
+   "Malaysia",
+   "Maldives",
+   "Mali",
+   "Malta",
+   "Mauritania",
+   "Mauritius",
+   "Mexico",
+   "Moldova",
+   "Mongolia",
+   "Montenegro",
+   "Morocco",
+   "Mozambique",
+   "Myanmar",
+   "Namibia",
+   "Nepal",
+   "Netherlands",
+   "New Zealand",
+   "Nicaragua",
+   "Niger",
+   "Nigeria",
+   "North Korea",
+   "North Macedonia",
+   "Norway",
+   "Oman",
+   "Pakistan",
+   "Palestine",
+   "Panama",
+   "Papua New Guinea",
+   "Paraguay",
+   "Peru",
+   "Philippines",
+   "Poland",
+   "Portugal",
+   "Qatar",
+   "Romania",
+   "Russia",
+   "Rwanda",
+   "Saudi Arabia",
+   "Senegal",
+   "Serbia",
+   "Sierra Leone",
+   "Singapore",
+   "Slovakia",
+   "Slovenia",
+   "Somalia",
+   "South Africa",
+   "South Korea",
+   "South Sudan",
+   "Spain",
+   "Sri Lanka",
+   "Sudan",
+   "Suriname",
+   "Sweden",
+   "Switzerland",
+   "Syria",
+   "Taiwan",
+   "Tajikistan",
+   "Tanzania",
+   "Thailand",
+   "Togo",
+   "Trinidad and Tobago",
+   "Tunisia",
+   "Turkey",
+   "Turkmenistan",
+   "Uganda",
+   "Ukraine",
+   "United Arab Emirates",
+   "United Kingdom",
+   "United States of America",
+   "Uruguay",
+   "Uzbekistan",
+   "Venezuela",
+   "Vietnam",
+   "Yemen",
+   "Zambia",
+   "Zimbabwe"
+  ],
+  "Product/Service": [
+   "Product Sale",
+   "Service",
+   "Product Supply Tender",
+   "Service Tender",
+   "Business Lead",
+   "Repair Lead",
+   "Training Request",
+   "India Mart Lead"
+  ],
+  "Created By": [
+   "Gayatri",
+   "Ahmed",
+   "Ankeeta",
+   "Sairaj",
+   "Rohit P",
+   "Tanvi",
+   "Piyush",
+   "Raj Mistri",
+   "Sukhvinder",
+   "Dhruvesh",
+   "Omkar",
+   "Huzefa",
+   "Kedar Reddy"
+  ],
+  "Source": [
+   "Inbound Email",
+   "Whatsapp Chat",
+   "Inbound Call",
+   "Product Page Form fill up",
+   "Social Media",
+   "India Mart",
+   "Get a Quote Form",
+   "Meta Ads Form fill up",
+   "Email Marketing",
+   "Contact Us Form",
+   "Website Form",
+   "Email Marketing RFQ",
+   "Website Chat RFQ",
+   "Inbound WhatsApp Call",
+   "Exhibition",
+   "Website Chat",
+   "Outbound Call",
+   "Linkedin lead",
+   "E-Marketplace RFQ",
+   "Outbound Email",
+   "Google Ads Extension Form fill up",
+   "Contact Us Page Form fill up",
+   "Webinar RFQ"
+  ],
+  "Lead Type": [
+   "Hot",
+   "Warm",
+   "Cold"
+  ],
+  "Source Medium": [
+   "Organic",
+   "Paid",
+   "Data Mining"
+  ],
+  "Salesperson": [
+   "Aditya Sonkusare",
+   "Ahmed Shaikh",
+   "Akash Borkar",
+   "Akash Yadav",
+   "Ali Abdedou",
+   "Amit Shinde",
+   "Andrew",
+   "Arul",
+   "Arul thiagarajan",
+   "Ashger Ali",
+   "Aziz",
+   "Bhavesh Prajapati",
+   "Bilal",
+   "Brian",
+   "Chinonso Uzoma",
+   "Dayanand Dhavale",
+   "Gabriela",
+   "Gavin",
+   "Harish",
+   "Imran Javaid",
+   "Israr",
+   "Kishor Sabhani",
+   "Madhav Tawari",
+   "Makarand Wadkar",
+   "Mohammed Asif",
+   "Muhammad Fawad Khan",
+   "Nabil Khatri",
+   "Nitish Kumar",
+   "Oliver Das",
+   "Omkar Chavan",
+   "Parthiban Moorthy",
+   "Pavan Kumar",
+   "Piyush More",
+   "Piyush Panchal",
+   "Poonam Tatkare",
+   "Prajwal",
+   "Rahul Rana",
+   "Sahil",
+   "Sairaj",
+   "Salman Kadri",
+   "Sandeep Shukla Sir",
+   "Saurabh Pandey",
+   "Savan Sir",
+   "Shaukat Kamal Sir",
+   "Sohel Shaik",
+   "Sumit Takale",
+   "Suneeth Jataprolu",
+   "Tejas",
+   "Vaishak Nair",
+   "Vibhijith Warrier",
+   "Yaseen",
+   "Zafar"
+  ],
+  "Team Manager": [
+   "Asgher Ali",
+   "Debdepp Ghosh Sir",
+   "Imran Javaid",
+   "Israr Ahmed",
+   "Kishore Sabhani Sir",
+   "Lavin Bhatia Sir",
+   "Nabil Khatri",
+   "Najam Siddique Sir",
+   "Niteshh Jha",
+   "Pratik Mehta sir",
+   "Renjith Sir",
+   "Rizwan Khan Sir",
+   "Sandeep Shukla Sir",
+   "Sandesh Barsingh Sir",
+   "Shamshir Shaikh Sir"
+  ],
+  "Team": [
+   "Domestic",
+   "UAE",
+   "UAE (Exports)",
+   "APAC",
+   "USA",
+   "Europe",
+   "LATAM"
+  ],
+  "Disposition": [
+   "Feedback Pending",
+   "Contact Established",
+   "Quotation Sent",
+   "Order Won",
+   "Order Lost",
+   "Rejected"
+  ],
+  "Junk Reason": [
+   "Fraud",
+   "Competitor",
+   "Product/Service not in our scope"
+  ],
+  "Unqualified Reason": [
+   "Our Minimum Order Quantity",
+   "Product Technicality",
+   "Feature Missing",
+   "Pricing Model issue",
+   "Service Technicality"
+  ],
+  "Lost Reason": [
+   "D - Delivery",
+   "P - Price",
+   "NR - No Response",
+   "WC - Went to Competitor",
+   "F - Future Scope",
+   "CB - Client Bid Failure",
+   "DC - Delay in Contact"
+  ],
+  "Yes/No": [
+   "Yes",
+   "No"
+  ],
+  "Currency": [
+   "INR",
+   "USD",
+   "EUR",
+   "GBP",
+   "AED",
+   "SAR",
+   "QAR",
+   "OMR",
+   "KWD",
+   "BHD",
+   "NGN",
+   "ZAR",
+   "EGP",
+   "MYR",
+   "SGD",
+   "AUD",
+   "CAD",
+   "JPY",
+   "CNY"
+  ],
+  "Company Size": [
+   "Tier 1 · major EPC / contractor",
+   "Tier 2 · mid-size contractor",
+   "Tier 3 · small contractor / workshop",
+   "End user · plant owner",
+   "Individual / trader"
+  ],
+  "Possible Distributor": [
+   "Yes",
+   "Maybe",
+   "No"
+  ],
+  "Other Verticals": [
+   "Controlled bolting",
+   "Flange management",
+   "In-situ machining",
+   "Tube tools",
+   "Hot tap & line stop",
+   "Pipe freezing"
+  ],
+  "Account Type": [
+   "New account",
+   "Existing account",
+   "Reactivated account"
+  ],
+  "Worth Doing Business With": [
+   "Strategic",
+   "Good",
+   "Average",
+   "Not worth pursuing"
+  ],
+  "Visit Status": [
+   "Not set",
+   "To plan",
+   "Scheduled",
+   "Done",
+   "Not needed"
+  ],
+  "Purchase Timeline": [
+   "Immediate (within a month)",
+   "1 to 3 months",
+   "3 to 6 months",
+   "More than 6 months",
+   "Not set"
+  ],
+  "Salesperson Rating": [
+   "1",
+   "2",
+   "3",
+   "4",
+   "5"
+  ],
+  "Expected Value Range": [
+   "Under USD 10k",
+   "USD 10k to 50k",
+   "USD 50k to 100k",
+   "USD 100k to 500k",
+   "Over USD 500k"
+  ]
+ },
+ "tree": {
+  "products": [
+   [
+    "Controlled Bolting Segment",
+    "Torque Wrenches",
+    "Square Drive Type"
+   ],
+   [
+    "Controlled Bolting Segment",
+    "Torque Wrenches",
+    "Hex Drive Type"
+   ],
+   [
+    "Controlled Bolting Segment",
+    "Torque Wrenches",
+    "Calibration and Testing Machines"
+   ],
+   [
+    "Controlled Bolting Segment",
+    "Torque Wrenches",
+    "Slim Hex Drive Type"
+   ],
+   [
+    "Controlled Bolting Segment",
+    "Bolt Tensioners",
+    "Top Side type"
+   ],
+   [
+    "Controlled Bolting Segment",
+    "Bolt Tensioners",
+    "Multi stage type"
+   ],
+   [
+    "Controlled Bolting Segment",
+    "Bolt Tensioners",
+    "Spring Return type"
+   ],
+   [
+    "Controlled Bolting Segment",
+    "Bolt Tensioners",
+    "Sub Sea type"
+   ],
+   [
+    "Controlled Bolting Segment",
+    "Bolt Tensioners",
+    "Customised type"
+   ],
+   [
+    "Onsite Machining Segment",
+    "Pipe Cutting & Bevelling Machine",
+    "OD mounted Split Frame pipe Cutters"
+   ],
+   [
+    "Onsite Machining Segment",
+    "Tube Bevelling Machine",
+    "ID mounted Tube Bevelling Machine"
+   ],
+   [
+    "Onsite Machining Segment",
+    "Flange facing machine",
+    "ID mounted flange facing machine"
+   ],
+   [
+    "Onsite Machining Segment",
+    "Flange facing machine",
+    "OD mounted flange facing machine"
+   ],
+   [
+    "Onsite Machining Segment",
+    "OSM equipment supply",
+    "Service equipment"
+   ],
+   [
+    "Tube Tools",
+    "Tube Expanders",
+    "Heat Exchanger tube expanders"
+   ],
+   [
+    "Tube Tools",
+    "Tube Expanders",
+    "Boiler Exchanger tube expanders"
+   ],
+   [
+    "Tube Tools",
+    "Tube Installation tools",
+    "Tube Pneumatic Expansion Drive"
+   ],
+   [
+    "Tube Tools",
+    "Tube Installation tools",
+    "Tube Hydraulic Expansion Drive"
+   ],
+   [
+    "Tube Tools",
+    "Tube Installation tools",
+    "Tube Electric Expansion Drive"
+   ],
+   [
+    "Tube Tools",
+    "Tube Installation tools",
+    "Tube to tubesheet joint inpsection"
+   ],
+   [
+    "Tube Tools",
+    "Tube Installation tools",
+    "Tube leak detection tool"
+   ],
+   [
+    "Tube Tools",
+    "Tube Removal Tools",
+    "Tube Hydraulic Pulling System"
+   ],
+   [
+    "Tube Tools",
+    "Tube Removal Tools",
+    "Tube removal hand tools"
+   ],
+   [
+    "Tube Tools",
+    "Tube Removal Tools",
+    "Internal Tube cutters"
+   ],
+   [
+    "Tube Tools",
+    "Tube Removal Tools",
+    "Tube weld removal tools"
+   ],
+   [
+    "Tube Tools",
+    "Tube Removal Tools",
+    "Tube end facer"
+   ],
+   [
+    "Tube Tools",
+    "Tube Removal Tools",
+    "Tube Spinner"
+   ],
+   [
+    "Tube Tools",
+    "Tube Removal Tools",
+    "Tube pulling master tugger"
+   ],
+   [
+    "Tube Tools",
+    "Tube Cleaning tools",
+    "Tube cleaning brushes"
+   ],
+   [
+    "Tube Tools",
+    "Tube Cleaning tools",
+    "Tube shoot thru scrubber"
+   ],
+   [
+    "Tube Tools",
+    "Tube Cleaning tools",
+    "Tube cleaning drills"
+   ],
+   [
+    "Tube Tools",
+    "Tube Cleaning tools",
+    "Tube Cleaning flexible shaft"
+   ],
+   [
+    "Tube Tools",
+    "Tube Cleaning tools",
+    "Pneumatic tube cleaning trolley"
+   ],
+   [
+    "Tube Tools",
+    "Tube Cleaning tools",
+    "Electric tube cleaning trolley"
+   ],
+   [
+    "Tube Tools",
+    "Tube Cleaning tools",
+    "Pneumatic tube cleaning hand held"
+   ],
+   [
+    "Tube Tools",
+    "Tube Cleaning tools",
+    "Electric tube cleaning hand held"
+   ],
+   [
+    "Lifting Tools",
+    "Hydraulic Jacks",
+    "Single Acting"
+   ],
+   [
+    "Lifting Tools",
+    "Hydraulic Jacks",
+    "Double Acting"
+   ],
+   [
+    "Lifting Tools",
+    "Hydraulic Pumps",
+    "Steel Hand Pump"
+   ],
+   [
+    "Lifting Tools",
+    "Hydraulic Pumps",
+    "Hand Pump"
+   ],
+   [
+    "Lifting Tools",
+    "Hydraulic Pumps",
+    "Electric Pump"
+   ],
+   [
+    "Flange Management Tools",
+    "Nut Splitter",
+    "Heavy Duty Nut Splitter"
+   ],
+   [
+    "Flange Management Tools",
+    "Nut Splitter",
+    "Open frame type Nut Splitter"
+   ],
+   [
+    "Flange Management Tools",
+    "Hydraulic Flange Spreader",
+    "Hydraulic lifting wedge"
+   ],
+   [
+    "Flange Management Tools",
+    "Hydraulic Flange Spreader",
+    "Hydraulic Spreading wedge"
+   ],
+   [
+    "Process and Pipeline Services Segment",
+    "PPS Equipment",
+    "Service equipment"
+   ],
+   [
+    "Specialised Engineering Services Segment",
+    "Hot Tapping Machine",
+    "Hot Tapping Machine and Accessories"
+   ],
+   [
+    "Specialised Engineering Services Segment",
+    "Hot Tapping Accessories",
+    "Split Tee"
+   ],
+   [
+    "Specialised Engineering Services Segment",
+    "Hot Tapping Accessories",
+    "Weld-O-Let"
+   ],
+   [
+    "Specialised Engineering Services Segment",
+    "Hot Tapping Accessories",
+    "Gate Valve"
+   ],
+   [
+    "Specialised Engineering Services Segment",
+    "Hot Tapping Accessories",
+    "Cutters"
+   ],
+   [
+    "Specialised Engineering Services Segment",
+    "Hot Tapping Accessories",
+    "Pilot Drills"
+   ],
+   [
+    "Specialised Engineering Services Segment",
+    "Hot Tapping Accessories",
+    "Cutter Housing"
+   ],
+   [
+    "Specialised Engineering Services Segment",
+    "Emergency Repair Clamp",
+    "Emergency Repair Clamp"
+   ],
+   [
+    "Specialised Engineering Services Segment",
+    "Pipe Freezing Equipment",
+    "Pipe Freezing Jackets"
+   ],
+   [
+    "Miscellaneous",
+    "Miscellaneous",
+    "Miscellaneous"
+   ]
+  ],
+  "services": [
+   [
+    "Controlled Bolting Segment",
+    "Torqueing"
+   ],
+   [
+    "Controlled Bolting Segment",
+    "Tensioning"
+   ],
+   [
+    "Controlled Bolting Segment",
+    "Machine Re-Calibration"
+   ],
+   [
+    "Onsite Machining Segment",
+    "Pipe Cold Cutting"
+   ],
+   [
+    "Onsite Machining Segment",
+    "Flange facing"
+   ],
+   [
+    "Onsite Machining Segment",
+    "Gantry Milling"
+   ],
+   [
+    "Onsite Machining Segment",
+    "Water Jet Cutting"
+   ],
+   [
+    "Onsite Machining Segment",
+    "Pipe Drilling"
+   ],
+   [
+    "Onsite Machining Segment",
+    "Circular Milling"
+   ],
+   [
+    "Onsite Machining Segment",
+    "Line Boring"
+   ],
+   [
+    "Onsite Machining Segment",
+    "Shaft Turning"
+   ],
+   [
+    "Onsite Machining Segment",
+    "Spark Erosion"
+   ],
+   [
+    "Onsite Machining Segment",
+    "Laser Tracking"
+   ],
+   [
+    "Process and Pipeline Services Segment",
+    "Nitrogen Purging"
+   ],
+   [
+    "Process and Pipeline Services Segment",
+    "Nitrogen Helium Leak Detection"
+   ],
+   [
+    "Process and Pipeline Services Segment",
+    "Lube Oil Flushing"
+   ],
+   [
+    "Process and Pipeline Services Segment",
+    "Dewatering and Air Drying"
+   ],
+   [
+    "Process and Pipeline Services Segment",
+    "Hydrotesting"
+   ],
+   [
+    "Process and Pipeline Services Segment",
+    "Pneumatic Testing"
+   ],
+   [
+    "Specialised Engineering Services Segment",
+    "Hot Tapping & Line Stopping"
+   ],
+   [
+    "Specialised Engineering Services Segment",
+    "Pipe Freezing"
+   ],
+   [
+    "Specialised Engineering Services Segment",
+    "Online Leak Sealing"
+   ],
+   [
+    "Specialised Engineering Services Segment",
+    "Emergency Repair Clamp"
+   ],
+   [
+    "Retubing",
+    "Tube Cleaning"
+   ],
+   [
+    "Retubing",
+    "Tube Installation"
+   ],
+   [
+    "Retubing",
+    "Tube Removal"
+   ],
+   [
+    "Retubing",
+    "Full Retubing"
+   ],
+   [
+    "Miscellaneous",
+    "Miscellaneous"
+   ]
+  ]
+ },
+ "help": {
+  "Fraud": "Not a genuine customer",
+  "Competitor": "Competitor checking our prices",
+  "Product/Service not in our scope": "Not a catalogue item for that region",
+  "Our Minimum Order Quantity": "Our minimum order quantity was not accepted by them - e.g. we can't sell just one socket of a particular type, our minimum quantity is 50",
+  "Product Technicality": "Technically our product/machine is not a fit for them - e.g. they ask for a TSL with a torque capacity or fitting we cannot provide",
+  "Feature Missing": "Our tool is missing a feature they require - e.g. customer needs a torque + angle pump but we don't have that feature",
+  "Pricing Model issue": "Our pricing model was not agreed by them - e.g. customer wants a per-bolt rate, we give a per-shift rate",
+  "Service Technicality": "Our service team machine is not a fit - e.g. a hot tapping machine does not fit in the constrained space",
+  "D - Delivery": "Cannot deliver within the customer's desired time",
+  "P - Price": "Price is too high for the customer",
+  "NR - No Response": "Despite repeated calls, emails and messages there is no response from the customer",
+  "WC - Went to Competitor": "Customer explicitly stated that they do not want to use our brand's product/service",
+  "F - Future Scope": "Currently no requirement, but the customer said they will have one in the future",
+  "CB - Client Bid Failure": "The client was given a price, added their margin and forwarded it, but failed during bidding on a tender",
+  "DC - Delay in Contact": "By the time we sent a quotation/solution, the customer had already purchased from somewhere else"
+ },
+ "fxFallback": {
+  "USD": 92.86,
+  "EUR": 108.44,
+  "AED": 25.28,
+  "KWD": 290.49,
+  "QAR": 24.75,
+  "OMR": 241.51,
+  "SAR": 24.76,
+  "NGN": 0.0702
+ }
+}
