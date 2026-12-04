@@ -625,3 +625,9 @@ dialog.lbdlg .lbav,dialog.lbdlg .lbav img,dialog.lbdlg .lbav>span{width:84px;hei
 /* the headline card that is filtering the list */
 #dkKpis .kpi2.sel,#dkKpisQ .kpi2.sel{box-shadow:inset 0 0 0 2.5px #5b4de6,0 6px 18px #5b4de62e}
 #dkList{scroll-margin-top:90px}
+
+/* Reports: quote / order cards split into this period's leads and earlier leads */
+.kpi .ksub{display:flex;gap:14px;margin-top:6px;padding-top:6px;border-top:1px dashed var(--line,#e3e8ef)}
+.kpi .ksub span{display:flex;flex-direction:column;font-size:11px;color:var(--muted,#6b7a90)}
+.kpi .ksub i{font-style:normal}
+.kpi .ksub b{display:block;font-size:14px;line-height:1.3;color:var(--ink,#1c2a3a)}

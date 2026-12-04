@@ -368,7 +368,23 @@
       <span class="grow"></span><button class="g" id="rPdf">Download PDF ▾</button><button class="g" id="rXls">Excel</button></div>
     <div class="rbar tchips"><b>Teams</b><button class="tc ${sel.size ? '' : 'on'}" data-team="">All teams</button>${teams.map(t => `<button class="tc ${sel.has(t) ? 'on' : ''}" data-team="${esc(t)}" style="--tc:${teamColor(t)}">${esc(TEAM_NAME[t] || t)}</button>`).join('')}${oth.length ? `<button class="tc ${othOn ? 'on' : ''}" data-team="__other__" style="--tc:#9aa8ba" title="${esc(oth.join(', '))}">Other / unassigned</button>` : ''}<span class="note">${sel.size ? 'only the highlighted teams are included' : 'all teams included'} · click several to compare them</span></div>`;
   }
+  // The quote / order cards: the whole-period figure is split into leads received IN this period and leads received EARLIER (e.g. a May lead quoted in June).
+  function kpiSplit(id, ctx) {
+    const m = M.find(x => x.id === id); let nw = 0, ca = 0;
+    for (const l of ctx.leads) {
+      if (!m.inc(l)) continue; const d = m.date(l); if (!d || d < ctx.per.from || d > ctx.per.to) continue;
+      const v = m.agg === 'n' ? 1 : m.val(l); if (!isFinite(v)) continue;
+      if ((l.Date || '') >= ctx.per.from) nw += v; else ca += v;
+    }
+    const f = x => (m.money ? '₹' + C.compact(x) : Math.round(x).toLocaleString('en-IN'));
+    return `<div class="ksub"><span title="From leads received in this period"><i>This period's leads</i><b>${f(nw)}</b></span><span title="From leads received before this period but quoted / converted in it"><i>Earlier leads</i><b>${f(ca)}</b></span></div>`;
+  }
   function kpis(ctx) {
+    const a = kpisBase(ctx), ids = { 1: 'quotes', 2: 'sales', 5: 'qvalue', 6: 'rvalue' };
+    Object.keys(ids).forEach(i => { a[i] = a[i].slice(0, 3); a[i][3] = kpiSplit(ids[i], ctx); });
+    return a;
+  }
+  function kpisBase(ctx) {
     const k = id => { const m = M.find(x => x.id === id), r = compute(m, ctx); return totV(m, r.tot); }, v = { rfq: k('rfq'), q: k('quotes'), s: k('sales'), l: k('lost'), r: k('rej'), qv: k('qvalue'), rv: k('rvalue') };
     return [[v.rfq.toLocaleString('en-IN'), 'RFQs'], [v.q.toLocaleString('en-IN'), 'Quotes sent'], [v.s.toLocaleString('en-IN'), 'Orders won'], [v.l.toLocaleString('en-IN'), 'Lost orders'], [v.r.toLocaleString('en-IN'), 'Rejected leads'], ['₹' + C.compact(v.qv), 'Quoted'], ['₹' + C.compact(v.rv), 'Revenue'], [v.qv ? (x => (x < 1 ? x.toFixed(2) : x.toFixed(1)) + '%')(v.rv / v.qv * 100) : '–', 'Quote → order (by value)', `<div class="tt">Quote → order, by value</div>${tipRow('Orders won', '₹' + C.compact(v.rv))}${tipRow('Quoted', '₹' + C.compact(v.qv))}<div style="margin-top:4px;opacity:.8">By number of orders it is ${v.q ? (v.s / v.q * 100).toFixed(1) + '% (' + v.s + ' of ' + v.q + ')' : '–'}.</div>`]];
   }
@@ -389,7 +405,7 @@
     CARDS = tabMs.map(m => buildCard(m, ctx));
     el.className = 'sz-' + R.size;
     el.innerHTML = `${toolbarHTML(ctx, fys)}<div class="note" style="margin:2px 0 6px">${ctx.leads.length.toLocaleString()} leads match the filters at the top (entity, team, salesperson, source …). Hover over any chart for exact values.</div>
-      <div class="kpis">${kpis(ctx).map(k => `<div class="kpi"${k[2] ? tip(k[2]) : ''}><b>${k[0]}</b><span>${k[1]}</span></div>`).join('')}</div>
+      <div class="kpis">${kpis(ctx).map(k => `<div class="kpi"${k[2] ? tip(k[2]) : ''}><b>${k[0]}</b><span>${k[1]}</span>${k[3] || ''}</div>`).join('')}</div>
       <div class="rtabs">${TABS.map(t => `<button data-rt="${esc(t)}" class="${t === R.tab ? 'on' : ''}">${esc(t)}</button>`).join('')}</div><div id="rcards">${CARDS.map(c => cardHTML(c, ctx)).join('')}${R.tab === 'Quotation and Revenue' ? ongoingHTML(ctx) : ''}</div>`;
     wireToolbar(el, ctx, fys);
     fillGeo(el, CARDS, ctx);
