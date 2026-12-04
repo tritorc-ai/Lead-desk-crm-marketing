@@ -1,0 +1,14 @@
+{
+  "name": "marketing-crm",
+  "version": "3.9.0",
+  "description": "Tritorc / Ozat marketing CRM - leads, follow-up and reports",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=16"
+  },
+  "license": "UNLICENSED",
+  "private": true
+}
