@@ -1,7 +1,7 @@
 /* Optional link to ERPNext (Frappe REST API). Off until an admin switches it on under Admin > ERPNext.
    READ-ONLY towards ERPNext: it never creates or changes anything there.
    What it does: for each CRM lead it finds the matching ERPNext documents and fills, on the lead:
-     Deal No (Opportunity) · Quotation No / Value / Currency / Sent Date · Sales Order No / order value / currency / Booking Date
+     Deal No (the CRM Deal a quotation is made to, else the Opportunity) ·Quotation No / Value / Currency / Sent Date · Sales Order No / order value / currency / Booking Date
    How a lead is matched (strongest first):
      1. "Quotation No" on the lead is the name of a submitted ERPNext Quotation
      2. "ERP/CRM Ref No" on the lead is an ERPNext Opportunity name (CRM-OPP-...) or Lead name (CRM-LEAD-..., TTS-LEAD-...)
@@ -107,9 +107,9 @@ module.exports = function (ctx) {
       if (ix.oppNames[ref]) { opps.add(ix.oppNames[ref]); how.push('opportunity ' + ix.oppNames[ref]); const o = sc.opps[ix.oppNames[ref]]; if (/lead/i.test(o.from)) (ix.oppsByLead[nz(o.party)] || []).forEach(x => opps.add(x)); }
       else {
         const n0 = opps.size + quotes.size;
-        (ix.oppsByLead[ref] || []).forEach(x => opps.add(x)); (ix.quotesBy.party[ref] || []).forEach(q => { if (/lead/i.test(sc.quotes[q].to)) quotes.add(q); });
+        (ix.oppsByLead[ref] || []).forEach(x => opps.add(x)); (ix.quotesBy.party[ref] || []).forEach(q => { if (/lead|deal/i.test(sc.quotes[q].to)) quotes.add(q); });
         if (c.customerQuotes) (ix.custByLead[ref] || []).forEach(cu => (ix.quotesBy.party[nz(cu)] || []).forEach(q => { if (/customer/i.test(sc.quotes[q].to)) quotes.add(q); }));
-        if (opps.size + quotes.size > n0) how.push('ERPNext lead ' + l['ERP/CRM Ref No'].trim());
+        if (opps.size + quotes.size > n0) how.push('ERPNext lead/deal ' + l['ERP/CRM Ref No'].trim());
       }
       opps.forEach(o => (ix.quotesBy.opp[nz(o)] || []).forEach(q => quotes.add(q)));
     }
@@ -119,12 +119,14 @@ module.exports = function (ctx) {
     const soNames = new Set(); qList.forEach(n => (ix.soByQuote[nz(n)] || []).forEach(s => soNames.add(s)));
     const soList = [...soNames].filter(s => sc.sos[s]).sort((a, b) => (sc.sos[a].date < sc.sos[b].date ? 1 : -1)), so = soList[0] ? sc.sos[soList[0]] : null;
     const oppName = (q && q.opp && sc.opps[q.opp]) ? q.opp : [...opps].sort().pop() || '';
-    return { how: how.join(', '), opp: oppName, quote: qList[0] || '', q, so: soList[0] || '', s: so, quotesFound: qList.length, ordersFound: soList.length };
+    // Deal No: a quotation made to a CRM Deal carries the deal number in party_name (newest such quotation first); otherwise the Opportunity
+    const dealQ = qList.find(n => /deal/i.test(sc.quotes[n].to) && sc.quotes[n].party), dealName = dealQ ? sc.quotes[dealQ].party : oppName;
+    return { how: how.join(', '), opp: oppName, deal: dealName, quote: qList[0] || '', q, so: soList[0] || '', s: so, quotesFound: qList.length, ordersFound: soList.length };
   }
   function proposed(l, m, c) { // the field changes this match suggests
     const amt = x => Math.round((c.amount === 'grand_total' ? x.gross : x.net) * 100) / 100, out = {};
     const put = (k, v) => { if (v === '' || v == null) return; const cur = l[k]; if (String(cur ?? '') === String(v)) return; if (c.mode !== 'overwrite' && cur !== '' && cur != null) return; out[k] = v; };
-    if (m.opp) put('Deal No', m.opp);
+    if (m.deal) put('Deal No', m.deal);
     if (m.q) { put('Quotation No', m.quote); put('Quotation Value', amt(m.q)); put('Currency 1', nz(m.q.cur)); put('Quotation Sent Date', m.q.date); }
     if (m.s) { put('Sales Order No', m.so); put('Revenue Generated', amt(m.s)); put('Currency 2', nz(m.s.cur)); put('Booking Date', m.s.date); if (!l['Conversion Date']) put('Conversion Date', m.s.date); }
     if (c.setDisposition) {
