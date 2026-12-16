@@ -12,6 +12,10 @@ const nf = n => Number(n || 0).toLocaleString('en-IN');
 const dshort = s => { if (!C.isYmd(s)) return ''; const y = s.slice(0, 4); return +s.slice(8) + ' ' + C.MON[+s.slice(5, 7) - 1] + (y === today().slice(0, 4) ? '' : ' ' + y); };
 const addDays = (s, n) => { const d = new Date(s + 'T00:00:00Z'); d.setUTCDate(d.getUTCDate() + n); return d.toISOString().slice(0, 10); };
 const one = id => (S.f[id] && S.f[id].size === 1 ? [...S.f[id]][0] : '');
+function toggleMulti(id, v) { // add / remove one value in a multi-select filter (country chips)
+  if (!v) delete S.f[id]; else { const s = S.f[id] || (S.f[id] = new Set()); if (s.has(v)) s.delete(v); else s.add(v); if (!s.size) delete S.f[id]; }
+  filtersChanged();
+}
 function setOne(id, v) { if (v) S.f[id] = new Set([v]); else delete S.f[id]; filtersChanged(); }
 const AVC = [['#fde4d3', '#b5541f'], ['#fde0ea', '#b4234a'], ['#e1ecfd', '#2a55c4'], ['#e4f5ea', '#1f7a4a'], ['#ece8fd', '#5b45c9'], ['#fdf1d6', '#94600a'], ['#dff4f3', '#11706b']];
 const avc = s => { let h = 0; for (const ch of String(s)) h = (h * 31 + ch.charCodeAt(0)) >>> 0; return AVC[h % AVC.length]; };
@@ -190,8 +194,8 @@ function deskRows() {
 
 // ------------------------------------------------------------------ the parts above the list
 function heroText() {
-  const ent = one('entity'), c = one('Country'), n = S.f.Country ? S.f.Country.size : 0;
-  $('heroSub').textContent = (ent || 'Tritorc / Ozat') + ' · ' + (c || (n > 1 ? n + ' countries' : 'All countries'));
+  const ent = one('entity'), sc = S.f.Country ? [...S.f.Country] : [];
+  $('heroSub').textContent = (ent || 'Tritorc / Ozat') + ' · ' + (sc.length ? (sc.length <= 3 ? sc.join(', ') : sc.length + ' countries') : 'All countries');
 }
 // The country chips and the financial-year chips sit in the top line, between the title and the buttons, so the whole top of the page is one line.
 function heroRow() {
@@ -204,13 +208,14 @@ function deskCountries() {
   const cnt = new Map(); let all = 0;
   S.L.forEach(l => { if (!pass(l, 'Country')) return; all++; const c = l.Country || '(blank)'; cnt.set(c, (cnt.get(c) || 0) + 1); });
   const list = [...cnt.entries()].filter(x => x[0] !== '(blank)').sort((a, b) => b[1] - a[1]);
-  const sel = S.f.Country || new Set(), top = list.slice(0, 8), rest = list.slice(8).concat(cnt.has('(blank)') ? [['(blank)', cnt.get('(blank)')]] : []);
+  const sel = S.f.Country || new Set(), top = list.slice(0, 8); let rest = list.slice(8).concat(cnt.has('(blank)') ? [['(blank)', cnt.get('(blank)')]] : []);
   const chip = (v, lab, n, on) => `<button type="button" data-c="${esc(v)}" class="${on ? 'on' : ''}" aria-pressed="${on}"${SHORT_C[v] ? ` title="${esc(v)}"` : ''}>${esc(lab)}<b>${nf(n)}</b></button>`;
-  const restSel = [...sel].find(v => !top.some(t => t[0] === v));
-  $('dkCountries').innerHTML = chip('', 'All', all, !sel.size).replace('<button ', '<button title="All countries" ') + top.map(([c, n]) => chip(c, cShort(c), n, sel.size === 1 && sel.has(c))).join('') +
-    (rest.length ? `<select id="dkMoreC" class="${restSel ? 'on' : ''}" aria-label="More countries"><option value="">More countries (${rest.length})</option>${rest.map(([c, n]) => `<option value="${esc(c)}"${sel.size === 1 && restSel === c ? ' selected' : ''}>${esc(c === '(blank)' ? 'No country given' : c)} · ${nf(n)}</option>`).join('')}</select>` : '') +
-    (sel.size > 1 ? `<span class="mut">${sel.size} countries chosen in All filters</span>` : '');
-  const ms = $('dkMoreC'); if (ms) ms.onchange = () => setOne('Country', ms.value);
+  const picked = rest.filter(r => sel.has(r[0])), shown = top.concat(picked); // a country picked from "More" becomes a chip too
+  rest = rest.filter(r => !sel.has(r[0]));
+  $('dkCountries').innerHTML = chip('', 'All', all, !sel.size).replace('<button ', '<button title="All countries" ') + shown.map(([c, n]) => chip(c, cShort(c), n, sel.has(c))).join('') +
+    (rest.length ? `<select id="dkMoreC" aria-label="Add another country"><option value="">More countries (${rest.length})</option>${rest.map(([c, n]) => `<option value="${esc(c)}">${esc(c === '(blank)' ? 'No country given' : c)} · ${nf(n)}</option>`).join('')}</select>` : '') +
+    (sel.size > 1 ? `<span class="mut">${sel.size} countries selected</span>` : '');
+  const ms = $('dkMoreC'); if (ms) ms.onchange = () => toggleMulti('Country', ms.value);
 }
 const money = v => { const [a, u] = C.compact(v).split(' '); return `<small>₹</small>${a}${u ? `<small> ${u}</small>` : ''}`; };
 function deskFY() {
@@ -378,7 +383,7 @@ function deskInit() {
   $('dkStar').onclick = () => setOne('star', one('star') === 'Yes' ? '' : 'Yes');
   $('dkAll').onclick = () => { DK.allf = !DK.allf; ls.set('crm_allf', DK.allf ? '1' : '0'); deskTab(S.tab); deskSyncControls(); };
   $('dkView').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.v !== DK.view) setView(b.dataset.v); };
-  $('dkCountries').onclick = e => { const b = e.target.closest('button[data-c]'); if (b) setOne('Country', b.dataset.c); };
+  $('dkCountries').onclick = e => { const b = e.target.closest('button[data-c]'); if (b) toggleMulti('Country', b.dataset.c); };
   $('dkFY').onclick = e => { const b = e.target.closest('button[data-fy]'); if (b) setOne('FY', b.dataset.fy); };
   $('dlg').addEventListener('close', () => { if (S.tab === 'grid' && DK.view !== 'sheet') picLoadIndex().then(() => drawList(true)); }); // a logo or photo added in the form shows at once
   picLoadIndex().then(() => { if (S.tab === 'grid') renderCurrent(true); });

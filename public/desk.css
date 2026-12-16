@@ -404,13 +404,6 @@ table.cs-t td:nth-child(n){width:auto}
 .kpis-q .kpi2 .ks{font-size:12.5px}
 @media (max-width:1280px){.kpis.kpis-q{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media (max-width:700px){.kpis.kpis-q{grid-template-columns:repeat(2,minmax(0,1fr))}}
-/* the six quoted-value tiles open a panel (who the quotes belong to, the biggest ones) */
-.kpis-q .kpi2.qx{cursor:pointer;transition:box-shadow .15s}.kpis-q .kpi2.qx:hover{box-shadow:0 4px 14px #1018281a}.kpis-q .kpi2.qx:focus-visible{outline:2px solid #5b4de6;outline-offset:2px}.kpis-q .kpi2.qx.open{box-shadow:inset 0 0 0 2px #5b4de6}
-.qchev{float:right;opacity:.55;transition:transform .15s}.qx.open .qchev{transform:rotate(180deg);opacity:.9}
-#dkQxp{margin-top:10px}#dkQxp[hidden]{display:none}.qxp-in{background:#fff;border:1px solid var(--line);border-radius:16px;padding:16px 18px}.qxp-h{display:flex;align-items:center;gap:10px;margin-bottom:12px}.qxp-h button{margin-left:auto}
-.qxp-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.3fr);gap:28px}@media (max-width:900px){.qxp-grid{grid-template-columns:1fr}}
-.qxr{display:grid;grid-template-columns:minmax(90px,1.2fr) minmax(60px,2fr) auto 34px;gap:10px;align-items:center;padding:5px 0;font-size:13.5px}.qxn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.qxb{height:8px;background:#eef0f4;border-radius:6px;overflow:hidden}.qxb i{display:block;height:100%;background:#7c6cf0;border-radius:6px}.qxc{text-align:right;opacity:.65}
-.qxt tbody tr{cursor:pointer}.qxt td{padding:6px 8px;font-size:13.5px}
 
 /* ---------- headline boxes are compact: the name and a small arrow, and the number shows when the box is opened */
 #dkKpis,#dkKpisQ{align-items:start;gap:10px}
@@ -448,14 +441,14 @@ table.cs-t td:nth-child(n){width:auto}
 .hero.one h2{font-size:24px;white-space:nowrap}
 .hero.one .grow{flex:1 1 0;min-width:0}
 .hero.one .cchips{margin:0;gap:4px;flex-wrap:nowrap;flex:0 0 auto}
-.hero.one .cchips button,.hero.one .cchips select{padding:3px 7px;min-height:32px;font-size:12.5px;white-space:nowrap}
-.hero.one .cchips button b{margin-left:4px;font-size:11.5px}
+.hero.one .cchips button,.hero.one .cchips select{padding:3px 8px;min-height:32px;font-size:13px;white-space:nowrap}
+.hero.one .cchips button b{margin-left:5px;font-size:12px}
 .hero.one .cchips select{padding-right:24px;max-width:150px}
 .hero.one .acts{flex:none;gap:6px}
-.hero.one .acts .fb,.hero.one #askBtn,.hero.one #bell{min-height:34px;padding:4px 10px;font-size:13px;border-radius:10px;white-space:nowrap}
+.hero.one .acts .fb,.hero.one #askBtn,.hero.one #bell{min-height:34px;padding:4px 12px;font-size:13.5px;border-radius:10px;white-space:nowrap}
 .hero.one .tabs{flex:none;padding:3px;border-radius:12px}
-.hero.one .tabs button{padding:6px 8px;font-size:13px}
-body:not([data-tab="grid"]):not([data-tab="lb"]) .hero.one .cchips{display:none}
+.hero.one .tabs button{padding:6px 9px;font-size:13.5px}
+body:not([data-tab="grid"]) .hero.one .cchips{display:none}
 @media (max-width:1890px){.hero.one{flex-wrap:wrap;row-gap:8px}.hero.one .grow{flex:0 0 0}}
 
 /* ---------- less empty space above the headline boxes: "Expand all" shares the line of the filter pill, and the page padding is smaller */
@@ -511,7 +504,11 @@ body:not([data-tab="grid"]):not([data-tab="lb"]) .hero.one .cchips{display:none}
 /* Admin > Salesperson records: the round picture */
 .spph{width:64px;white-space:nowrap}.spav{display:inline-flex;width:38px;height:38px;border-radius:50%;overflow:hidden;background:#eceef3;align-items:center;justify-content:center;cursor:pointer;font-weight:700;font-size:13px;color:#4b5161;vertical-align:middle}.spav img{width:38px;height:38px;object-fit:cover}
 .spx{background:none;border:0;color:#6b7280;font-size:16px;cursor:pointer;padding:0 4px;min-height:0;vertical-align:middle}
-/* Leaderboard: the first three stand on a winners' podium (2nd - 1st - 3rd), the rest follow in a grid */
+.hero.one .cchips button,.hero.one .cchips select{padding:3px 7px;min-height:32px;font-size:12.5px;white-space:nowrap}
+.hero.one .cchips button b{margin-left:4px;font-size:11.5px}
+.hero.one .tabs button{padding:6px 8px;font-size:13px}
+.hero.one .acts .fb,.hero.one #askBtn,.hero.one #bell{min-height:34px;padding:4px 10px;font-size:13px;border-radius:10px;white-space:nowrap}
+body[data-tab="lb"] .hero.one .cchips{display:flex}/* Leaderboard: the first three stand on a winners' podium (2nd - 1st - 3rd), the rest follow in a grid */
 .lbpod{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:18px;align-items:end;max-width:1200px;margin:10px auto 26px}
 .lbstep{min-width:0}.lbstep.s1{order:2}.lbstep.s2{order:1}.lbstep.s3{order:3}
 .lbstep .lbc{border-radius:18px 18px 0 0;border-bottom:0}
