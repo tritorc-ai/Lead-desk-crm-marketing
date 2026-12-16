@@ -623,14 +623,6 @@ async function api(req, res, url) {
     const j = await json(), clean = (rows, n) => rows.map(r => r.slice(0, n).map(x => String(x == null ? '' : x).trim())).filter(r => r.length === n && r.every(Boolean));
     store.masters.tree = { products: clean(j.products || [], 3), services: clean(j.services || [], 2) }; save('masters'); return send(req, res, 200, { masters: mastersOut() });
   }
-  if (p === '/api/masters/contact' && m === 'PUT') { // salesperson e-mail and phone, used by the lead form's Emails tab
-    need(u, isPower(u), 'Only marketing and admin users can save salesperson contact details');
-    const j = await json(), k = String(j.name || '').trim().toLowerCase(); if (!k) throw err(400, 'Salesperson name is missing');
-    const c = store.masters.contacts = store.masters.contacts || {};
-    const phone = String(j.phone || '').trim().slice(0, 40), email = String(j.email || '').trim().slice(0, 120);
-    if (!phone && !email) delete c[k]; else c[k] = { phone, email };
-    save('masters'); return send(req, res, 200, { masters: mastersOut() });
-  }
   if (p === '/api/masters/salespersons' && m === 'PUT') { // Admin > Salesperson records (a sheet of name, e-mail, phone, region)
     need(u, isPower(u), 'Only marketing and admin users can edit the salesperson records');
     const j = await json(), list = Array.isArray(j.records) ? j.records : []; if (list.length > 500) throw err(400, 'At most 500 salesperson records');

@@ -487,14 +487,3 @@ Forgot the admin password       Stop the server, delete data\users.json, start a
                                 is created again; other users must be re-added).
 
 FONT: public\vendor\InterVariable.woff2 is the Inter typeface by Rasmus Andersson, free under the SIL Open Font License 1.1.
-
-
-MARKETING TERMINAL API (read-only, optional)
---------------------------------------------
-A separate small service in the "terminal" folder lets an external Marketing Terminal page read all CRM data.
-It never writes, never touches the CRM service, and has its own port (3312). Settings: see .env.example.
-  node terminal/terminal.js            (needs TERMINAL_API_KEY; reads the folder in CRM_DATA)
-  curl https://<host>/api/terminal/health
-  curl -H "x-api-key: <key>" https://<host>/api/terminal/marketing-crm
-  curl -H "x-api-key: <key>" "https://<host>/api/terminal/marketing-crm/full?collection=leads&page=1&limit=500&from=2026-01-01&to=2026-12-31"
-Passwords, hashes, tokens and API keys are never returned. Self-test:  node terminal/test.js
