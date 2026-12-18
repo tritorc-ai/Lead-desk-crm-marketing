@@ -412,6 +412,9 @@ table.cs-t td:nth-child(n){width:auto}
 /* ---------- headline boxes are compact: the name and a small arrow, and the number shows when the box is opened */
 #dkKpis,#dkKpisQ{align-items:start;gap:10px}
 #dkKpis{margin-bottom:10px}#dkKpisQ{margin-top:0}
+#dkKpis{grid-template-columns:repeat(6,minmax(0,1fr))} /* six headline boxes, the same columns as the quoted-value row below */
+@media (max-width:1280px){#dkKpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:700px){#dkKpis{grid-template-columns:repeat(2,minmax(0,1fr))}}
 #dkKpis .kpi2,#dkKpisQ .kpi2{min-height:0;padding:11px 16px;border-radius:14px;cursor:pointer;user-select:none;transition:box-shadow .15s}
 #dkKpis .kpi2:hover,#dkKpisQ .kpi2:hover{box-shadow:0 4px 14px #1018281a}
 #dkKpis .kpi2:focus-visible,#dkKpisQ .kpi2:focus-visible{outline:2px solid #5b4de6;outline-offset:2px}

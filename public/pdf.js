@@ -147,12 +147,13 @@
     d.text(D.app || 'Marketing CRM', MG, 56, { size: 12, color: '#9fb3c8' }); d.text(D.title, MG, 92, { size: 26, bold: true, color: '#ffffff' }); d.text(D.period, MG, 120, { size: 15, color: '#ffffff' });
     const rows = D.coverRows || [['Period', D.period], ['Trend grouped by', D.trendBy], ['Teams', D.teams], ['Company', D.entity], ['Other filters', D.filters || 'none'], ['Leads received in the period', String(D.leadCount.toLocaleString('en-IN'))], ['Prepared', D.generated + (D.user ? ' by ' + D.user : '')]];
     rows.forEach((r, i) => { d.text(r[0], MG, 186 + i * 18, { size: 9, color: MUTED }); d.text(fit(r[1], 600, 10), MG + 130, 186 + i * 18, { size: 10 }); });
-    D.kpis.forEach((k, i) => { const x = MG + (i % 4) * 196, y = 330 + Math.floor(i / 4) * 78; d.rect(x, y, 184, 64, { fill: '#f4f7fa', stroke: '#d6dce5' }); d.text(k[0], x + 12, y + 33, { size: 20, bold: true }); d.text(k[1], x + 12, y + 51, { size: 9, color: MUTED }); });
+    const KC = D.kpis.length > 8 ? 5 : 4, KW = KC === 5 ? 157 : 196; // nine headline numbers: five to a row, so they still fit above "Contents"
+    D.kpis.forEach((k, i) => { const x = MG + (i % KC) * KW, y = 330 + Math.floor(i / KC) * 78; d.rect(x, y, KW - 12, 64, { fill: '#f4f7fa', stroke: '#d6dce5' }); d.text(k[0], x + 12, y + 33, { size: 20, bold: true }); d.text(k[1], x + 12, y + 51, { size: 9, color: MUTED }); });
     d.text('Contents', MG, 505, { size: 10, bold: true });
     d.text(fit(D.sections.map(s => s.name + ' (' + s.metrics.length + ')').join('   ·   '), CW, 9), MG, 520, { size: 9, color: INK });
     if (D.note) d.text(D.note, MG, 540, { size: 8, color: MUTED });
     else { d.text('Quotes are counted on the quotation-sent date and sales on the booking date; everything else on the lead date.', MG, 540, { size: 8, color: MUTED });
-      d.text('Quote -> order (by value) = value of orders won divided by value quoted, both in rupees, within the period.', MG, 552, { size: 8, color: MUTED }); }
+      d.text('Quote -> order: by value = value of orders won / value quoted (in rupees); by number = orders won / quotes sent; both within the period.', MG, 552, { size: 8, color: MUTED }); }
   }
   function chartPage(d, sec, m, D) {
     d.add(); header(d, sec, m);

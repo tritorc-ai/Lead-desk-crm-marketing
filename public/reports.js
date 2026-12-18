@@ -382,11 +382,17 @@
   function kpis(ctx) {
     const a = kpisBase(ctx), ids = { 1: 'quotes', 2: 'sales', 5: 'qvalue', 6: 'rvalue' };
     Object.keys(ids).forEach(i => { a[i] = a[i].slice(0, 3); a[i][3] = kpiSplit(ids[i], ctx); });
+    // Lost orders: also the value that was lost (the quotation value, in rupees, of the orders lost in the period)
+    let lv = 0, ln = 0, lz = 0;
+    for (const l of ctx.leads) { if (!C.isLost(l)) continue; const d = lead(l); if (!d || d < ctx.per.from || d > ctx.per.to) continue; const v = +l['Quote Value INR'] || 0; if (v > 0) { lv += v; ln++; } else lz++; }
+    a[3][2] = `<div class="tt">Value lost</div>${tipRow('Quotation value of lost orders', '₹' + C.inr(Math.round(lv)))}${tipRow('Lost orders with a quote value', ln.toLocaleString('en-IN'))}${lz ? tipRow('Lost orders without a quote value', lz.toLocaleString('en-IN')) : ''}`;
+    a[3][3] = `<div class="ksub"><span title="Quotation value (in rupees) of the orders lost in this period"><i>Value lost</i><b>${lv ? '₹' + C.compact(lv) : '–'}</b></span></div>`;
     return a;
   }
   function kpisBase(ctx) {
     const k = id => { const m = M.find(x => x.id === id), r = compute(m, ctx); return totV(m, r.tot); }, v = { rfq: k('rfq'), q: k('quotes'), s: k('sales'), l: k('lost'), r: k('rej'), qv: k('qvalue'), rv: k('rvalue') };
-    return [[v.rfq.toLocaleString('en-IN'), 'RFQs'], [v.q.toLocaleString('en-IN'), 'Quotes sent'], [v.s.toLocaleString('en-IN'), 'Orders won'], [v.l.toLocaleString('en-IN'), 'Lost orders'], [v.r.toLocaleString('en-IN'), 'Rejected leads'], ['₹' + C.compact(v.qv), 'Quoted'], ['₹' + C.compact(v.rv), 'Revenue'], [v.qv ? (x => (x < 1 ? x.toFixed(2) : x.toFixed(1)) + '%')(v.rv / v.qv * 100) : '–', 'Quote → order (by value)', `<div class="tt">Quote → order, by value</div>${tipRow('Orders won', '₹' + C.compact(v.rv))}${tipRow('Quoted', '₹' + C.compact(v.qv))}<div style="margin-top:4px;opacity:.8">By number of orders it is ${v.q ? (v.s / v.q * 100).toFixed(1) + '% (' + v.s + ' of ' + v.q + ')' : '–'}.</div>`]];
+    return [[v.rfq.toLocaleString('en-IN'), 'RFQs'], [v.q.toLocaleString('en-IN'), 'Quotes sent'], [v.s.toLocaleString('en-IN'), 'Orders won'], [v.l.toLocaleString('en-IN'), 'Lost orders'], [v.r.toLocaleString('en-IN'), 'Rejected leads'], ['₹' + C.compact(v.qv), 'Quoted'], ['₹' + C.compact(v.rv), 'Revenue'], [v.qv ? (x => (x < 1 ? x.toFixed(2) : x.toFixed(1)) + '%')(v.rv / v.qv * 100) : '–', 'Quote → order (by value)', `<div class="tt">Quote → order, by value</div>${tipRow('Orders won', '₹' + C.compact(v.rv))}${tipRow('Quoted', '₹' + C.compact(v.qv))}<div style="margin-top:4px;opacity:.8">By number of orders it is ${v.q ? (v.s / v.q * 100).toFixed(1) + '% (' + v.s + ' of ' + v.q + ')' : '–'}.</div>`],
+      [v.q ? (v.s / v.q * 100).toFixed(1) + '%' : '–', 'Quote → order (by number)', `<div class="tt">Quote → order, by number</div>${tipRow('Orders won', v.s.toLocaleString('en-IN'))}${tipRow('Quotes sent', v.q.toLocaleString('en-IN'))}<div style="margin-top:4px;opacity:.8">Orders won divided by quotes sent, both counted in this period.</div>`]];
   }
   function ongoingRows(ctx) {
     let og = ctx.leads.filter(C.isOngoing); if (!R.allOngoing) og = og.filter(l => (l.Date >= ctx.per.from && l.Date <= ctx.per.to) || (C.quoteDate(l) >= ctx.per.from && C.quoteDate(l) <= ctx.per.to));
