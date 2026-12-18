@@ -229,7 +229,7 @@ function deskFY() {
   const mf = $('dkMoreFY'); if (mf) mf.onchange = () => setOne('FY', mf.value);
 }
 // The headline boxes start compact (just the name); a box shows its number when it is opened. Which boxes are open is kept while the filters change.
-const KPX = new Set(), KPX_KEYS = ['Leads', 'Quoted', 'Avg lead → quote', 'Pipeline value', 'Won · Lost', 'Quote → order', 'Total quoted', 'Open quotes', 'Won (quoted)', 'Lost', 'Rejected', 'Other'];
+const KPX = new Set(), KPX_KEYS = ['Leads', 'Quoted', 'Avg lead → quote', 'Pipeline value', 'Won · Lost', 'Quote → order', 'Feedback · Contact', 'Total quoted', 'Open quotes', 'Won (quoted)', 'Lost', 'Rejected', 'Other'];
 const kpiQv = l => +l['Quote Value INR'] || 0;
 const kpiBucket = l => (C.isSale(l) ? 'won' : C.isLost(l) ? 'lost' : C.isRej(l) ? 'rej' : C.isOngoing(l) ? 'open' : 'oth');
 const KP = {
@@ -238,6 +238,7 @@ const KP = {
   'Pipeline value': l => (C.isSale(l) ? (+l['Revenue INR'] || kpiQv(l)) > 0 : !C.isLost(l) && C.isOngoing(l) && kpiQv(l) > 0),
   'Won · Lost': l => C.isSale(l) || C.isLost(l),
   'Quote → order': l => C.isQuote(l) && C.isSale(l), // the quoted leads that became orders
+  'Feedback · Contact': l => /feedback pending|contact established/i.test(l.Disposition || ''), // leads still waiting on feedback, or with contact made
   'Total quoted': l => kpiQv(l) > 0,
   'Open quotes': l => kpiQv(l) > 0 && kpiBucket(l) === 'open',
   'Won (quoted)': l => kpiQv(l) > 0 && kpiBucket(l) === 'won',
@@ -271,12 +272,13 @@ function wireKpis() {
 function deskKpis(rows) {
   wireKpis();
   rows = rows || currentRows(true); const n = rows.length;
-  let paid = 0, org = 0, q = 0, qw = 0, lqs = 0, lqn = 0, pipe = 0, won = 0, lost = 0;
+  let paid = 0, org = 0, q = 0, qw = 0, fbp = 0, cte = 0, lqs = 0, lqn = 0, pipe = 0, won = 0, lost = 0;
   const QB = { all: [0, 0], open: [0, 0], won: [0, 0], lost: [0, 0], rej: [0, 0], oth: [0, 0] }; // quoted value (INR) and number of quotes, by outcome
   rows.forEach(l => {
     const qv = +l['Quote Value INR'] || 0;
     if (qv > 0) { const b = C.isSale(l) ? 'won' : C.isLost(l) ? 'lost' : C.isRej(l) ? 'rej' : C.isOngoing(l) ? 'open' : 'oth'; QB.all[0] += qv; QB.all[1]++; QB[b][0] += qv; QB[b][1]++; }
     const m = l['Source Medium']; if (m === 'Paid') paid++; else if (m === 'Organic') org++;
+    const dsp = l.Disposition || ''; if (/feedback pending/i.test(dsp)) fbp++; else if (/contact established/i.test(dsp)) cte++;
     if (C.isQuote(l)) { q++; if (C.isSale(l)) qw++; const t = l['Time to Send Quotation']; if (t !== '' && t != null && !isNaN(t)) { lqs += +t; lqn++; } }
     if (C.isSale(l)) { won++; pipe += +l['Revenue INR'] || +l['Quote Value INR'] || 0; } else if (C.isLost(l)) lost++; else if (C.isOngoing(l)) pipe += +l['Quote Value INR'] || 0;
   });
@@ -288,7 +290,8 @@ function deskKpis(rows) {
     k('k-peach', 'Avg lead → quote', lqn ? (lqs / lqn).toFixed(1) + '<small> days</small>' : '—', `across ${nf(lqn)} quoted lead${lqn === 1 ? '' : 's'}`) +
     k('k-mint', 'Pipeline value', pipe ? money(pipe) : '—', 'open quotes + won') +
     k('k-pink', 'Won · Lost', `<span class="w">${nf(won)}</span><span class="dot">·</span><span class="x">${nf(lost)}</span>`, `${rate}% win rate`) +
-    k('k-lav', 'Quote → order', q ? (qw / q * 100).toFixed(1) + '<small>%</small>' : '—', `${nf(qw)} of ${nf(q)} quote${q === 1 ? '' : 's'} won · by number`);
+    k('k-lav', 'Quote → order', q ? (qw / q * 100).toFixed(1) + '<small>%</small>' : '—', `${nf(qw)} of ${nf(q)} quote${q === 1 ? '' : 's'} won · by number`) +
+    k('k-peach k-fc', 'Feedback · Contact', `<span class="f">${nf(fbp)}</span><span class="dot">·</span><span class="c">${nf(cte)}</span>`, 'feedback pending · contact established');
   const kq = $('dkKpisQ');
   if (kq) {
     const t = (cls, lab, b, sub) => k(cls, lab, QB[b][0] ? money(QB[b][0]) : '—', `${nf(QB[b][1])} quote${QB[b][1] === 1 ? '' : 's'}${sub ? ' · ' + sub : ''}`);
