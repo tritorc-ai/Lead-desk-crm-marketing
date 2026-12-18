@@ -36,8 +36,39 @@ async function boot() {
   showLogin();
 }
 function showLogin(msg) {
-  $('boot').hidden = true; $('app').hidden = true; $('login').hidden = false; $('lerr').textContent = msg || ''; $('lpw').value = ''; $('lid').focus();
+  $('boot').hidden = true; $('app').hidden = true; $('login').hidden = false; showPwForm(); $('lerr').textContent = msg || ''; $('lpw').value = ''; $('lid').focus();
 }
+// Second way in: a 6-digit code e-mailed to the address set for the user under Admin > Users.
+const CF = { sent: false };
+function showPwForm() { $('codeForm').hidden = true; $('loginForm').hidden = false; $('lid').focus(); }
+function showCodeForm(sent) {
+  CF.sent = !!sent; $('loginForm').hidden = true; $('codeForm').hidden = false; $('cErr').textContent = '';
+  $('cCodeL').hidden = !CF.sent; $('cResend').hidden = !CF.sent; $('cEmail').readOnly = CF.sent; $('cCode').value = '';
+  $('cGo').textContent = CF.sent ? 'Sign in' : 'Send me a code';
+  $('cHint').textContent = CF.sent ? 'If ' + $('cEmail').value.trim() + ' belongs to a CRM user, a 6-digit code is on its way. It works once, for 10 minutes. Check the junk folder too.' : 'Type the e-mail address your administrator added for you. We e-mail you a 6-digit code.';
+  (CF.sent ? $('cCode') : $('cEmail')).focus();
+}
+async function sendCode() {
+  $('cErr').textContent = ''; const email = $('cEmail').value.trim();
+  if (!email) { $('cErr').textContent = 'Type your e-mail address'; return; }
+  $('cGo').disabled = $('cResend').disabled = true;
+  try { await api('/api/login/code', 'POST', { email }); showCodeForm(true); }
+  catch (e) { $('cErr').textContent = e.message; }
+  finally { $('cGo').disabled = $('cResend').disabled = false; }
+}
+$('toCode').onclick = () => { if (!$('cEmail').value && /@/.test($('lid').value)) $('cEmail').value = $('lid').value.trim(); showCodeForm(false); };
+$('toPw').onclick = () => { $('cEmail').readOnly = false; showPwForm(); };
+$('cResend').onclick = sendCode;
+$('cCode').addEventListener('input', () => { $('cCode').value = $('cCode').value.replace(/\D/g, '').slice(0, 6); if ($('cCode').value.length === 6) $('codeForm').requestSubmit(); });
+$('codeForm').addEventListener('submit', async e => {
+  e.preventDefault(); if (!CF.sent) return sendCode();
+  $('cErr').textContent = ''; $('cGo').disabled = true;
+  try {
+    const r = await api('/api/login/verify', 'POST', { email: $('cEmail').value.trim(), code: $('cCode').value });
+    S.tok = r.token; localStorage.setItem('crm_tok', S.tok); $('cEmail').readOnly = false; CF.sent = false; await afterLogin();
+  } catch (err) { $('cErr').textContent = err.message; $('cCode').select(); }
+  finally { $('cGo').disabled = false; }
+});
 $('loginForm').addEventListener('submit', async e => {
   e.preventDefault(); $('lerr').textContent = '';
   try {

@@ -22,6 +22,19 @@
     <label>Password<input id="lpw" name="password" type="password" autocomplete="current-password"></label>
     <div class="err" id="lerr"></div>
     <button type="submit">Sign in</button>
+    <div class="lor"><span>or</span></div>
+    <button type="button" class="g" id="toCode">Email me a sign-in code</button>
+  </form>
+  <form id="codeForm" hidden autocomplete="on">
+    <img class="logo-lg" src="tritorc-logo.png" alt="Tritorc">
+    <h1>Marketing CRM</h1>
+    <div class="mut" id="cHint">Type the e-mail address your administrator added for you. We e-mail you a 6-digit code.</div>
+    <label>Email<input id="cEmail" name="email" type="email" autocomplete="email"></label>
+    <label id="cCodeL" hidden>Sign-in code<input id="cCode" name="one-time-code" inputmode="numeric" autocomplete="one-time-code" maxlength="6" pattern="[0-9]{6}" placeholder="6 digits" style="letter-spacing:6px;font-size:20px;text-align:center"></label>
+    <div class="err" id="cErr"></div>
+    <button type="submit" id="cGo">Send me a code</button>
+    <button type="button" class="g" id="cResend" hidden>Send a new code</button>
+    <button type="button" class="g" id="toPw">Sign in with user ID and password</button>
   </form>
 </div>
 

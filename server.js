@@ -196,14 +196,18 @@ const ROLES = { admin: 'Admin - everything, including logins and passwords', mar
 const hashPw = (pw, salt) => crypto.scryptSync(String(pw), salt, 32).toString('hex');
 function mkUser(id, o) {
   const salt = crypto.randomBytes(16).toString('hex');
-  return { id, name: o.name || id, role: o.role, salt, hash: hashPw(o.password, salt), salesperson: o.salesperson || '', active: true, mustChange: o.mustChange !== false, created: new Date().toISOString() };
+  return { id, name: o.name || id, role: o.role, salt, hash: hashPw(o.password, salt), salesperson: o.salesperson || '', email: normEmail(o.email), active: true, mustChange: o.mustChange !== false, created: new Date().toISOString() };
 }
+// E-mail address used for "Email me a sign-in code". Empty = that user can only sign in with the password.
+const EMAIL_OK = /^[^\s@<>(),;:"]+@[^\s@<>(),;:"]+\.[a-z]{2,}$/i;
+function normEmail(e) { e = String(e || '').trim().toLowerCase(); if (e && !EMAIL_OK.test(e)) throw err(400, 'That e-mail address does not look right: ' + e); return e; }
+function emailTaken(e, exceptId) { return !!e && Object.values(store.users).some(x => x.id !== exceptId && (x.email || '') === e); }
 const pwOk = (u, pw) => { const a = Buffer.from(hashPw(pw, u.salt), 'hex'), b = Buffer.from(u.hash, 'hex'); return a.length === b.length && crypto.timingSafeEqual(a, b); };
 if (!Object.keys(store.users).length) {
   store.users.admin = mkUser('admin', { name: 'Administrator', role: 'admin', password: 'admin123' }); save('users');
   console.log('\nFirst start: sign in as  admin / admin123  - you will be asked to choose a new password straight away.\n');
 }
-const userOut = u => ({ id: u.id, name: u.name, role: u.role, salesperson: u.salesperson || '', active: u.active, mustChange: !!u.mustChange });
+const userOut = (u, s) => ({ id: u.id, name: u.name, role: u.role, salesperson: u.salesperson || '', email: u.email || '', active: u.active, mustChange: !!u.mustChange && !(s && s.via === 'code') }); // signed in with an e-mailed code: no temporary password to replace
 const FAILS = new Map();
 // Behind a proxy the real address is the LAST entry (the proxy adds it); earlier entries can be forged by the sender.
 const clientIp = req => (TRUST_PROXY && String(req.headers['x-forwarded-for'] || '').split(',').pop().trim()) || req.socket.remoteAddress;
@@ -211,7 +215,29 @@ setInterval(() => { const n = Date.now(); for (const [k, v] of SESS) if (v.exp <
 function auth(req) {
   const s = SESS.get(sha(req.headers['x-token'])); if (!s || s.exp < Date.now()) return null;
   const u = store.users[s.id]; if (!u || !u.active) return null;
-  s.exp = Date.now() + SESSION_HOURS * 3600e3; return u;
+  s.exp = Date.now() + SESSION_HOURS * 3600e3; req.sess = s; return u;
+}
+function newSession(id, via) { const t = crypto.randomBytes(24).toString('hex'); SESS.set(sha(t), { id, via, exp: Date.now() + SESSION_HOURS * 3600e3 }); save('sessions'); return t; }
+
+// ------------------------------------------------------------------ sign-in with a code e-mailed to the user's address (Admin > Users > Email)
+// A 6-digit code, valid once for 10 minutes, kept only as a hash in memory. The answer to "send me a code" is the same whether or
+// not the address belongs to someone, so the screen cannot be used to find out who has an account.
+const CODE_MIN = 10, CODE_TRIES = 5, CODES = new Map(), CODE_RATE = new Map();
+const OTP_DEV_LOG = !!process.env.OTP_DEV_LOG;               // local testing only: print the code in this window when no Brevo key is set
+const MAIL_FROM = process.env.MAIL_FROM || 'contact@tritorc.net', MAIL_FROM_NAME = process.env.MAIL_FROM_NAME || 'TRITORC';
+setInterval(() => { const n = Date.now(); for (const [k, v] of CODES) if (v.exp < n) CODES.delete(k); for (const [k, v] of CODE_RATE) if (v.reset < n) CODE_RATE.delete(k); }, 60000).unref();
+function codeRate(key, max, minutes) { const n = Date.now(); let r = CODE_RATE.get(key); if (!r || r.reset < n) CODE_RATE.set(key, r = { n: 0, reset: n + minutes * 60e3 }); return ++r.n <= max; }
+function codeMail(name, code) {
+  const e = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  return {
+    subject: code + ' is your Marketing CRM sign-in code',
+    text: 'Hi ' + name + ',\n\nYour sign-in code for the Marketing CRM (Lead Desk) is: ' + code + '\n\nIt works once, for ' + CODE_MIN + ' minutes. If you did not ask for it, you can ignore this email: nobody can sign in without the code.\n',
+    html: '<div style="font-family:Arial,sans-serif;background:#f4f5f8;padding:28px"><div style="max-width:440px;margin:auto;background:#fff;border:1px solid #e3e6ec;border-radius:14px;padding:28px">' +
+      '<div style="font-size:22px;font-weight:800;color:#d92d20;letter-spacing:.5px">TRITORC</div>' +
+      '<p style="color:#222;font-size:15px">Hi ' + e(name) + ',</p><p style="color:#222;font-size:15px">Your sign-in code for the Marketing CRM (Lead Desk) is:</p>' +
+      '<div style="font:700 30px/1 monospace;letter-spacing:10px;text-align:center;background:#f1f3f7;border:1px solid #d5dae3;border-radius:10px;padding:18px 0;color:#111">' + code + '</div>' +
+      '<p style="color:#667085;font-size:13px">It works once, for ' + CODE_MIN + ' minutes. If you did not ask for it, you can ignore this email: nobody can sign in without the code.</p></div></div>'
+  };
 }
 const err = (status, message) => Object.assign(new Error(message), { status });
 const need = (u, ok, msg) => { if (!ok) throw err(403, msg || 'You do not have permission for this'); };
@@ -501,13 +527,40 @@ async function api(req, res, url) {
       throw err(401, 'Wrong user ID or password');
     }
     FAILS.delete(key);
-    const t = crypto.randomBytes(24).toString('hex'); SESS.set(sha(t), { id, exp: Date.now() + SESSION_HOURS * 3600e3 }); save('sessions');
-    return send(req, res, 200, { token: t, user: userOut(u) });
+    return send(req, res, 200, { token: newSession(id, 'password'), user: userOut(u) });
+  }
+  if (p === '/api/login/code' && m === 'POST') { // "Email me a sign-in code"
+    const j = await json(), email = String(j.email || '').trim().toLowerCase(), ip = clientIp(req);
+    if (!EMAIL_OK.test(email)) throw err(400, 'Type the e-mail address your administrator added for you');
+    if (!BREVO.canSend() && !OTP_DEV_LOG) throw err(503, 'Sign-in codes by e-mail are not set up on this server yet - sign in with your user ID and password');
+    if (!codeRate('ip|' + ip, 10, 15) || !codeRate('em|' + email, 3, 15)) throw err(429, 'Too many codes asked for - wait a few minutes and try again');
+    const u = Object.values(store.users).find(x => x.active && (x.email || '') === email);
+    if (u) {
+      const code = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
+      CODES.set(email, { id: u.id, hash: sha(email + '|' + code), exp: Date.now() + CODE_MIN * 60e3, tries: 0 });
+      const mail = codeMail(u.name || u.id, code);
+      if (BREVO.canSend()) BREVO.sendMail({ to: email, toName: u.name, from: MAIL_FROM, fromName: MAIL_FROM_NAME, subject: mail.subject, html: mail.html, text: mail.text })
+        .catch(e => console.error('Could not e-mail a sign-in code to ' + email + ': ' + e.message));
+      else console.log('[OTP_DEV_LOG] sign-in code for ' + u.id + ' <' + email + '>: ' + code);
+    }
+    return send(req, res, 200, { ok: 1, minutes: CODE_MIN }); // same answer whether or not the address is known
+  }
+  if (p === '/api/login/verify' && m === 'POST') {
+    const j = await json(), email = String(j.email || '').trim().toLowerCase(), code = String(j.code || '').replace(/\D/g, ''), c = CODES.get(email);
+    if (!c || c.exp < Date.now()) { CODES.delete(email); throw err(401, 'That code has expired or was not sent - ask for a new one'); }
+    const a = Buffer.from(sha(email + '|' + code), 'hex'), b = Buffer.from(c.hash, 'hex');
+    if (code.length !== 6 || !crypto.timingSafeEqual(a, b)) {
+      if (++c.tries >= CODE_TRIES) { CODES.delete(email); throw err(401, 'Wrong code too many times - ask for a new one'); }
+      throw err(401, 'Wrong code - check the e-mail and try again (' + (CODE_TRIES - c.tries) + ' tries left)');
+    }
+    CODES.delete(email);
+    const u = store.users[c.id]; if (!u || !u.active || (u.email || '') !== email) throw err(401, 'This account is not active - ask your administrator');
+    return send(req, res, 200, { token: newSession(u.id, 'code'), user: userOut(u, { via: 'code' }) });
   }
   const u = auth(req);
   if (!u) throw err(401, 'Please sign in');
   if (p === '/api/logout') { SESS.delete(sha(req.headers['x-token'])); save('sessions'); return send(req, res, 200, { ok: 1 }); }
-  if (p === '/api/me') return send(req, res, 200, { user: userOut(u), masters: mastersOut(), goals: store.settings.goals, roles: ROLES, rev, version: VERSION, dataDir: isPower(u) ? DATA : undefined });
+  if (p === '/api/me') return send(req, res, 200, { user: userOut(u, req.sess), masters: mastersOut(), goals: store.settings.goals, roles: ROLES, rev, version: VERSION, dataDir: isPower(u) ? DATA : undefined });
   if (p === '/api/password' && m === 'POST') {
     const j = await json();
     if (!pwOk(u, j.old || '')) throw err(400, 'Current password is not correct');
@@ -516,7 +569,7 @@ async function api(req, res, url) {
     const salt = crypto.randomBytes(16).toString('hex'); u.salt = salt; u.hash = hashPw(j.new, salt); u.mustChange = false; save('users');
     return send(req, res, 200, { ok: 1 });
   }
-  if (u.mustChange) throw err(403, 'Change your password first');
+  if (u.mustChange && req.sess.via !== 'code') throw err(403, 'Change your password first');
   if (p.startsWith('/api/ai/')) { await CLAUDE.handle(req, res, url, u); return; } // Ask Claude and assessments (claude.js)
   if (p === '/api/media/logo-search' && m === 'POST') { // look for a company's logo on the web; the person picks one
     need(u, ['admin', 'marketing', 'events'].includes(u.role), 'Only admin, marketing and events users can look up logos');
@@ -592,6 +645,7 @@ async function api(req, res, url) {
     if (store.users[id]) throw err(400, 'That user ID already exists');
     if (!ROLES[j.role]) throw err(400, 'Choose a role');
     if (String(j.password || '').length < 8) throw err(400, 'Password must be at least 8 characters');
+    if (emailTaken(normEmail(j.email))) throw err(400, 'Another user already has that e-mail address');
     store.users[id] = mkUser(id, j); save('users'); return send(req, res, 200, { ok: 1 });
   }
   const um = /^\/api\/users\/([^/]+)$/.exec(p);
@@ -608,6 +662,7 @@ async function api(req, res, url) {
       if (j.role && !ROLES[j.role]) throw err(400, 'Unknown role');
       if ((j.role && j.role !== 'admin' || j.active === false) && t.role === 'admin' && admins.length < 2) throw err(400, 'Keep at least one active admin');
       if (id === u.id && (j.active === false || (j.role && j.role !== 'admin'))) throw err(400, 'You cannot lock yourself out');
+      if (j.email != null) { const e = normEmail(j.email); if (emailTaken(e, id)) throw err(400, 'Another user already has that e-mail address'); t.email = e; }
       ['name', 'role', 'salesperson'].forEach(k => { if (j[k] != null) t[k] = String(j[k]).trim(); });
       if (j.active != null) t.active = !!j.active;
       if (j.password) { if (String(j.password).length < 8) throw err(400, 'Password must be at least 8 characters'); t.salt = crypto.randomBytes(16).toString('hex'); t.hash = hashPw(j.password, t.salt); t.mustChange = true; }

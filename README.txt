@@ -16,6 +16,18 @@ User ID  admin     Password  admin123
 You are asked to choose your own password straight away.
 Then open  Admin > Users  and add everybody else (see "Who can do what").
 
+SIGN IN WITH AN E-MAILED CODE
+-----------------------------
+Besides user ID + password, people can click "Email me a sign-in code" on the sign-in screen, type their e-mail
+address and get a 6-digit code (works once, for 10 minutes). Only addresses typed in the Email column of
+Admin > Users work; leave it empty for password-only. User ID + password keeps working for everyone.
+  - The code is sent through Brevo with the same API key as Admin > Brevo e-mail (or BREVO_API_KEY).
+  - Sender: contact@tritorc.net "TRITORC" by default; change with the environment variables MAIL_FROM and
+    MAIL_FROM_NAME. The sender address must be a verified sender in that Brevo account.
+  - Someone with a temporary password who signs in with a code is not asked to change the password.
+  - Testing without Brevo: start the server with OTP_DEV_LOG=1 and the code is printed in the server window
+    instead of e-mailed. Never set OTP_DEV_LOG on the live server.
+
 WHO CAN DO WHAT
 ---------------
 admin      Everything, including logins and passwords (Admin > Users).
@@ -242,7 +254,7 @@ E-MAIL STATUS FROM BREVO
        (an SMTP key, xsmtpsib-, does not work).
     2. Paste it, press Save key, then Test the connection, then Read Brevo now.
   The key is kept in data\brevo-secrets.json (not in backups, never shown again), or set the environment variable
-  BREVO_API_KEY. The computer that runs the CRM needs internet access to api.brevo.com. The CRM only READS from Brevo.
+  BREVO_API_KEY. The computer that runs the CRM needs internet access to api.brevo.com. The CRM only READS lead e-mail status from Brevo (the one thing it sends is the sign-in codes).
   HOW IT READS: one-off (transactional) e-mails are read in bulk for the last 90 days (changeable), then only the newest
   days on each run. Campaign e-mails can only be asked contact by contact, so each run checks 400 contacts (changeable),
   newest leads first, and every contact again after six hours. With about 7,000 addresses the FIRST full pass takes several

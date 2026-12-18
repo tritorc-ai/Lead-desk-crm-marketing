@@ -1,5 +1,5 @@
 /* Brevo e-mail status for every lead.
-   The CRM server reads (never sends) from Brevo with the API key kept in data\brevo-secrets.json (or BREVO_API_KEY).
+   The CRM server reads from Brevo (the only thing it sends is the e-mailed sign-in codes, see sendMail) with the API key kept in data\brevo-secrets.json (or BREVO_API_KEY).
    Two sources are combined per e-mail address:
      1. Transactional e-mails (SMTP / API sends): the events log, read in bulk for the last N days.
      2. Marketing campaigns: each contact's campaign statistics, checked a few hundred contacts per run.
@@ -262,5 +262,19 @@ module.exports = function (ctx) {
     throw err(404, 'Not found');
   }
 
-  return { handle, boot, rev: () => B.rev, emailsOf, _runSync: runSync, _B: () => B };
+  // The one thing the CRM sends through Brevo: the sign-in codes for "Email me a sign-in code" (transactional e-mail API).
+  function sendMail(o) {
+    const body = JSON.stringify({ sender: { email: o.from, name: o.fromName || undefined }, to: [{ email: o.to, name: o.toName || undefined }], subject: o.subject, htmlContent: o.html, textContent: o.text, tags: ['crm-sign-in-code'] });
+    return new Promise((ok, no) => {
+      const u = new URL(BASE + '/smtp/email'), lib = u.protocol === 'http:' ? http : https;
+      const req = lib.request(u, { method: 'POST', headers: { 'api-key': apiKey(), accept: 'application/json', 'content-type': 'application/json', 'content-length': Buffer.byteLength(body) }, timeout: 20000 }, res => {
+        const ch = []; res.on('data', c => ch.push(c));
+        res.on('end', () => { const txt = Buffer.concat(ch).toString(); if (res.statusCode >= 200 && res.statusCode < 300) return ok(); let j = null; try { j = JSON.parse(txt); } catch (e) { /* not JSON */ } no(new Error('Brevo answered ' + res.statusCode + ': ' + ((j && j.message) || txt.slice(0, 200)))); });
+      });
+      req.on('timeout', () => req.destroy(new Error('Brevo did not answer in time')));
+      req.on('error', no); req.end(body);
+    });
+  }
+
+  return { handle, boot, rev: () => B.rev, emailsOf, canSend: () => !!apiKey(), sendMail, _runSync: runSync, _B: () => B };
 };

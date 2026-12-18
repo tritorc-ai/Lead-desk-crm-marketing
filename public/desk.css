@@ -193,6 +193,10 @@ dialog{border-radius:20px}
 .note.ok{color:#1c7346}
 #login{background:var(--bg)}#login form{border-color:var(--line);border-radius:22px;box-shadow:0 20px 50px #14161f14}
 #login button{background:var(--violet);border-color:var(--violet)}
+#login form[hidden]{display:none}
+#login button.g{background:#fff;color:var(--ink);border:1px solid #b7bfc9}#login button.g:hover{background:#f3f4f6}
+#login button:disabled{opacity:.6;cursor:wait}
+#login .lor{display:flex;align-items:center;gap:10px;color:var(--muted);font-size:13px}#login .lor::before,#login .lor::after{content:"";flex:1;border-top:1px solid var(--line)}
 
 /* ---------- narrower screens */
 @media (max-width:1280px){.kpis{grid-template-columns:repeat(3,minmax(0,1fr))}}
