@@ -385,8 +385,8 @@
     // Lost orders: also the value that was lost (the quotation value, in rupees, of the orders lost in the period)
     let lv = 0, ln = 0, lz = 0;
     for (const l of ctx.leads) { if (!C.isLost(l)) continue; const d = lead(l); if (!d || d < ctx.per.from || d > ctx.per.to) continue; const v = +l['Quote Value INR'] || 0; if (v > 0) { lv += v; ln++; } else lz++; }
-    a[3][2] = `<div class="tt">Value lost</div>${tipRow('Quotation value of lost orders', '₹' + C.inr(Math.round(lv)))}${tipRow('Lost orders with a quote value', ln.toLocaleString('en-IN'))}${lz ? tipRow('Lost orders without a quote value', lz.toLocaleString('en-IN')) : ''}`;
-    a[3][3] = `<div class="ksub"><span title="Quotation value (in rupees) of the orders lost in this period"><i>Value lost</i><b>${lv ? '₹' + C.compact(lv) : '–'}</b></span></div>`;
+    // its own card, last in the second row (next to Quoted and Revenue)
+    a.push([lv ? '₹' + C.compact(lv) : '–', 'Order lost value', `<div class="tt">Order lost value</div>${tipRow('Quotation value of lost orders', '₹' + C.inr(Math.round(lv)))}${tipRow('Lost orders with a quote value', ln.toLocaleString('en-IN'))}${lz ? tipRow('Lost orders without a quote value', lz.toLocaleString('en-IN')) : ''}`]);
     return a;
   }
   function kpisBase(ctx) {
