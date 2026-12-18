@@ -18,9 +18,13 @@ module.exports = function (ctx) {
   try { secrets = JSON.parse(fs.readFileSync(SECRETS, 'utf8')); } catch (e) { secrets = {}; }
   const apiKey = () => process.env.ANTHROPIC_API_KEY || secrets.anthropicKey || '', keySource = () => (process.env.ANTHROPIC_API_KEY ? 'environment' : secrets.anthropicKey ? 'saved' : '');
   const keyHint = () => { const k = apiKey(); return k ? '…' + k.slice(-4) : ''; };
-  const DEF = { enabled: true, model: 'claude-sonnet-5-5', dailyLimit: 60, includeContacts: false, maxTokens: 1800 };
+  // dailyLimit = questions per person per day; teamDailyLimit = questions for the whole team together per day (0 = no limit)
+  const DEF = { enabled: true, model: 'claude-sonnet-5-5', dailyLimit: 60, teamDailyLimit: 20, includeContacts: false, maxTokens: 1800 };
   const cfg = () => Object.assign({}, DEF, store.settings.ai || {});
   const usedToday = u => { const U = store.settings.aiUsage; return U && U.date === today() ? U.users[u.id] || 0 : 0; };
+  const teamUsedToday = () => { const U = store.settings.aiUsage; return U && U.date === today() ? Object.values(U.users).reduce((s, n) => s + (+n || 0), 0) : 0; };
+  let inflight = 0; // questions being answered right now: they count against the team limit, so many at once cannot overshoot it
+  const teamFull = c => c.teamDailyLimit > 0 && teamUsedToday() + inflight >= c.teamDailyLimit;
   function bump(u) { let U = store.settings.aiUsage; if (!U || U.date !== today()) U = store.settings.aiUsage = { date: today(), users: {} }; U.users[u.id] = (U.users[u.id] || 0) + 1; save('settings'); }
   function log(e) {
     try { if (fs.existsSync(LOG) && fs.statSync(LOG).size > 5e6) fs.renameSync(LOG, LOG + '.old'); fs.appendFileSync(LOG, JSON.stringify(Object.assign({ at: new Date().toISOString() }, e)) + '\n'); } catch (x) { /* logging must never stop an answer */ }
@@ -168,12 +172,13 @@ Rules:
     if (!c.enabled) throw err(400, 'Ask Claude is switched off. An admin or marketing user can switch it on under Admin, Ask Claude.');
     if (!apiKey()) throw err(400, 'Ask Claude is not set up yet. An admin or marketing user adds the API key under Admin, Ask Claude.');
     if (c.dailyLimit > 0 && usedToday(u) >= c.dailyLimit) throw err(429, 'You have used your ' + c.dailyLimit + ' Claude questions for today. The limit resets tomorrow (an admin can change it).');
+    if (teamFull(c)) throw err(429, 'The team has used all ' + c.teamDailyLimit + ' Claude questions for today. Ask Claude is available again tomorrow (an admin can change the team limit under Admin, Ask Claude).');
     return c;
   }
   const refsIn = text => { const refs = {}; (String(text).match(/\b(?:TT|OZ)\/\d{2}-\d{2}\/\d{4}\b/g) || []).forEach(no => { const l = leadByNo(no); if (l) refs[no] = { kind: 'lead', id: l.id }; }); (String(text).match(/\bPR\/\d{2}-\d{2}\/\d{4}\b/g) || []).forEach(no => { const p = Object.values(store.prospects).find(x => x['Prospect No'] === no); if (p) refs[no] = { kind: 'prospect', id: p.id }; }); return refs; };
 
-  async function ask(u, body) {
-    const c = checkAllowed(u), t0 = Date.now();
+  async function ask(u, body, pre) {
+    const c = pre || checkAllowed(u), t0 = Date.now();
     const msgs = (Array.isArray(body.messages) ? body.messages : []).filter(m => m && (m.role === 'user' || m.role === 'assistant') && typeof m.content === 'string' && m.content.trim()).slice(-14).map(m => ({ role: m.role, content: m.content.slice(0, 4000) }));
     if (!msgs.length || msgs[msgs.length - 1].role !== 'user') throw err(400, 'Type a question first');
     const sys = systemPrompt(u, contextHint(body.context, u)), convo = msgs.slice(), tools = [];
@@ -194,8 +199,8 @@ Rules:
 
   // ---- "Assess with Claude": suggestions for the lead-quality answers (the person reviews and applies them)
   const ASSESS = { 'Company Size': 'company_size', 'Possible Distributor': 'possible_distributor', 'Other Verticals': 'other_verticals', 'Worth Doing Business With': 'worth_doing_business_with', 'Key Account Name': 'key_account_name', 'Province / Region': 'province_region' };
-  async function assess(u, body) {
-    const c = checkAllowed(u), t0 = Date.now(), f = body.fields || {}, kind = body.kind === 'prospect' ? 'prospect' : 'lead', L = store.masters.lists;
+  async function assess(u, body, pre) {
+    const c = pre || checkAllowed(u), t0 = Date.now(), f = body.fields || {}, kind = body.kind === 'prospect' ? 'prospect' : 'lead', L = store.masters.lists;
     const company = String(f['Company Name'] || '').trim(); if (company.length < 2) throw err(400, 'Enter the company name first');
     const hist = companyHistory(company, body.id), hl = hist.leads.sort((x, y) => (x.Date < y.Date ? 1 : -1));
     const facts = maskDeep({ company, contact_title: f.Designation || '', country: f.Country || '', place: [f.Location, f['India State'], f['Province / Region']].filter(Boolean).join(', '), industry: f['Industry Type'] || f.Sector || '', customer_type: f['Customer Type'] || '', product_interest: [f['Main Category'], f['Product Category'], f['Product Name']].filter(Boolean).join(' / '), enquiry: trunc(f.Requirement || f.Interest || '', 1200), source: f.Source || f['Source Type'] || '',
@@ -225,7 +230,7 @@ Rules:
 
   // used by the logo finder when the data gives no website address: Claude's best guess at the company's domain
   async function guessDomain(u, company) {
-    const c = cfg(); if (!apiKey() || !c.enabled || !canUse(u)) return ''; const t0 = Date.now();
+    const c = cfg(); if (!apiKey() || !c.enabled || !canUse(u) || teamFull(c)) return ''; const t0 = Date.now(); // the small website look-up stops too once the team limit is reached
     try {
       const r = await callApi({ model: c.model, max_tokens: 60, system: 'You answer with only a website domain.', messages: [{ role: 'user', content: 'What is the official website domain (for example example.com) of the company "' + String(company).slice(0, 120) + '"? If you do not recognise it or are not sure, answer exactly: unknown. Answer with the domain only.' }] });
       const t = (r.content || []).map(b => b.text || '').join('').trim().toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/.*$/, ''); log({ user: u.id, role: u.role, kind: 'domain', q: String(company).slice(0, 120), ms: Date.now() - t0, ok: true });
@@ -234,7 +239,7 @@ Rules:
   }
   async function handle(req, res, url, u) {
     const p = url.pathname, m = req.method, json = async () => { const b = await readBody(req, 2e6); try { return JSON.parse(b.toString() || '{}'); } catch (e) { throw err(400, 'Bad request'); } };
-    if (p === '/api/ai/status' && m === 'GET') { const c = cfg(); return send(req, res, 200, { can: canUse(u), canConfigure: isPower(u), configured: !!apiKey(), keyHint: keyHint(), source: keySource(), model: c.model, enabled: c.enabled, dailyLimit: c.dailyLimit, includeContacts: c.includeContacts, usedToday: usedToday(u) }); }
+    if (p === '/api/ai/status' && m === 'GET') { const c = cfg(); return send(req, res, 200, { can: canUse(u), canConfigure: isPower(u), configured: !!apiKey(), keyHint: keyHint(), source: keySource(), model: c.model, enabled: c.enabled, dailyLimit: c.dailyLimit, teamDailyLimit: c.teamDailyLimit, teamUsedToday: teamUsedToday(), includeContacts: c.includeContacts, usedToday: usedToday(u) }); }
     if (p === '/api/ai/settings' && m === 'PUT') {
       need(u, isPower(u), 'Only admin and marketing users can change this'); const j = await json(), cur = (store.settings.ai = Object.assign({}, store.settings.ai));
       if (j.clearKey) { delete secrets.anthropicKey; fs.writeFileSync(SECRETS, JSON.stringify(secrets), { mode: 0o600 }); }
@@ -242,6 +247,7 @@ Rules:
       if (typeof j.model === 'string' && j.model.trim()) { if (!/^[\w.:-]{3,80}$/.test(j.model.trim())) throw err(400, 'The model name has odd characters'); cur.model = j.model.trim(); }
       if (j.enabled !== undefined) cur.enabled = !!j.enabled; if (j.includeContacts !== undefined) cur.includeContacts = !!j.includeContacts;
       if (j.dailyLimit !== undefined) { const v = Math.round(+j.dailyLimit); if (!(v >= 0 && v <= 5000)) throw err(400, 'The daily limit is a number from 0 (no limit) to 5000'); cur.dailyLimit = v; }
+      if (j.teamDailyLimit !== undefined) { const v = Math.round(+j.teamDailyLimit); if (!(v >= 0 && v <= 5000)) throw err(400, 'The team limit is a number from 0 (no limit) to 5000'); cur.teamDailyLimit = v; }
       save('settings'); return send(req, res, 200, { ok: 1, configured: !!apiKey(), keyHint: keyHint(), source: keySource() });
     }
     if (p === '/api/ai/test' && m === 'POST') {
@@ -249,8 +255,11 @@ Rules:
       try { const r = await callApi({ model: c.model, max_tokens: 30, messages: [{ role: 'user', content: 'Reply with the single word OK.' }] }); log({ user: u.id, role: u.role, kind: 'test', ms: Date.now() - t0, ok: true }); return send(req, res, 200, { ok: true, model: c.model, reply: (r.content || []).map(b => b.text || '').join('').trim(), ms: Date.now() - t0 }); }
       catch (e) { log({ user: u.id, role: u.role, kind: 'test', ms: Date.now() - t0, ok: false, error: e.message }); throw e; }
     }
-    if (p === '/api/ai/ask' && m === 'POST') return send(req, res, 200, await ask(u, await json()));
-    if (p === '/api/ai/assess' && m === 'POST') return send(req, res, 200, await assess(u, await json()));
+    if ((p === '/api/ai/ask' || p === '/api/ai/assess') && m === 'POST') { // checked and counted as "in progress" in one step, so the team limit cannot be overshot
+      const body = await json(), c = checkAllowed(u); inflight++;
+      try { const r = await (p === '/api/ai/ask' ? ask : assess)(u, body, c); return send(req, res, 200, Object.assign(r, { teamUsed: teamUsedToday(), teamLimit: cfg().teamDailyLimit })); }
+      finally { inflight--; }
+    }
     if (p === '/api/ai/log' && m === 'GET') {
       need(u, isPower(u), 'Only admin and marketing users can see this'); let rows = []; try { rows = fs.readFileSync(LOG, 'utf8').trim().split('\n').filter(Boolean).slice(-200).map(x => JSON.parse(x)).reverse(); } catch (e) { rows = []; }
       const U = store.settings.aiUsage; return send(req, res, 200, { rows, today: U && U.date === today() ? U.users : {} });

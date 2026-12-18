@@ -42,7 +42,7 @@ function askUI(box, o) {
   const msgs = box.querySelector('.ak-msgs'), ta = box.querySelector('textarea'), btn = box.querySelector('.ak-send'), pr = box.querySelector('.ak-prompts'), foot = box.querySelector('.ak-foot'); let busy = false;
   const draw = () => {
     msgs.innerHTML = o.msgs.map((m, i) => m.role === 'user' ? `<div class="ak-u">${esc(m.text)}</div>` : m.role === 'error' ? `<div class="ak-e">${esc(m.text)}</div>` : `<div class="ak-a">${askMd(m.text, m.refs)}${m.tools && m.tools.length ? `<div class="note">Looked at: ${esc(m.tools.join(', '))}</div>` : ''}<button type="button" class="lnk" data-copy="${i}">Copy</button></div>`).join('');
-    msgs.scrollTop = msgs.scrollHeight; pr.hidden = o.msgs.length > 0; foot.textContent = 'Answers come from your CRM data; check important numbers. Phone numbers and e-mail addresses are not sent to Claude.' + (st.dailyLimit ? ' ' + (st.usedToday || 0) + ' of ' + st.dailyLimit + ' questions used today.' : '');
+    msgs.scrollTop = msgs.scrollHeight; pr.hidden = o.msgs.length > 0; foot.textContent = 'Answers come from your CRM data; check important numbers. Phone numbers and e-mail addresses are not sent to Claude.' + (st.dailyLimit ? ' ' + (st.usedToday || 0) + ' of ' + st.dailyLimit + ' questions used today.' : '') + (st.teamDailyLimit ? ' Team: ' + (st.teamUsedToday || 0) + ' of ' + st.teamDailyLimit + ' used today.' : '');
   };
   pr.innerHTML = (o.prompts || []).map(p => `<button type="button" class="g">${esc(p)}</button>`).join('');
   const send = async text => {
@@ -50,7 +50,7 @@ function askUI(box, o) {
     const wait = document.createElement('div'); wait.className = 'ak-w'; msgs.appendChild(wait); msgs.scrollTop = msgs.scrollHeight; const t0 = Date.now(), tick = setInterval(() => (wait.textContent = 'Claude is working… ' + Math.round((Date.now() - t0) / 1000) + ' s'), 500); wait.textContent = 'Claude is working…';
     try {
       const r = await api('/api/ai/ask', 'POST', { messages: o.msgs.filter(m => m.role !== 'error').map(m => ({ role: m.role, content: m.text })), context: o.context ? o.context() : null });
-      o.msgs.push({ role: 'assistant', text: r.answer, refs: r.refs, tools: r.tools }); st.usedToday = r.used;
+      o.msgs.push({ role: 'assistant', text: r.answer, refs: r.refs, tools: r.tools }); st.usedToday = r.used; st.teamUsedToday = r.teamUsed;
     } catch (e) { if (e.message !== 'session') o.msgs.push({ role: 'error', text: e.message }); }
     clearInterval(tick); busy = false; btn.disabled = false; draw(); ta.focus();
   };
@@ -75,7 +75,7 @@ function assessWire(root, o) {
     if (!String(f['Company Name'] || '').trim()) return toast('Enter the company name first', 'warn');
     go.disabled = true; msg.textContent = 'Claude is looking at it…'; out.innerHTML = '';
     try {
-      const r = await api('/api/ai/assess', 'POST', { kind: o.kind, id: o.id || '', fields: f }); ASK.st.usedToday = r.used; msg.textContent = '';
+      const r = await api('/api/ai/assess', 'POST', { kind: o.kind, id: o.id || '', fields: f }); ASK.st.usedToday = r.used; ASK.st.teamUsedToday = r.teamUsed; st.teamUsedToday = r.teamUsed; msg.textContent = '';
       const rows = Object.entries(r.suggestion); const cur = k => (o.form.elements[k] ? o.form.elements[k].value : '');
       out.innerHTML = `<div class="banner a" style="margin-top:10px"><b>${esc(r.summary || 'Claude’s view')}</b><br><span class="mut">Confidence: ${esc(r.confidence)}. ${r.confidence === 'low' ? 'Claude is not sure about this company, so treat these as a starting point.' : ''}</span></div>
         ${rows.length ? `<table class="tbl"><thead><tr><th></th><th>Answer</th><th>Currently</th><th>Claude suggests</th><th>Why</th></tr></thead><tbody>${rows.map(([k, v]) => `<tr><td><input type="checkbox" class="asck" data-k="${esc(k)}" ${cur(k) ? '' : 'checked'}></td><td><b>${esc(k)}</b></td><td>${esc(cur(k)) || '<span class="mut">empty</span>'}</td><td>${esc(v)}</td><td class="mut">${esc(r.reasons[k] || '')}</td></tr>`).join('')}</tbody></table><div class="mbtns" style="margin-top:10px"><button type="button" id="asApply">Apply the ticked answers</button><span class="note">Answers you have already filled in are not ticked.</span></div>` : '<div class="note">Claude had no suggestion to make.</div>'}`;
@@ -94,7 +94,7 @@ async function renderAskAdmin(box) {
     <p class="${st.configured ? 'ok' : 'mut'}"><b>${st.configured ? 'Set up: key ' + esc(st.keyHint) + (env ? ' (from the server settings)' : ' (saved here)') : 'Not set up yet'}</b></p>
     ${env ? '' : `<div class="row"><label>API key <input type="password" id="akKey" size="46" placeholder="sk-ant-…" autocomplete="off"></label><button id="akSave">Save key</button>${st.configured ? '<button class="d" id="akClear">Remove the saved key</button>' : ''}</div>`}
     <div class="row" style="margin-top:12px"><label>Model <input id="akModel" list="akModels" value="${esc(st.model)}" size="26"></label><datalist id="akModels"><option>claude-sonnet-5-5</option><option>claude-opus-5-5</option><option>claude-haiku-5-5</option></datalist>
-      <label>Questions per person per day <input type="number" id="akLimit" min="0" max="5000" value="${st.dailyLimit}" style="width:90px"></label><label class="row"><input type="checkbox" id="akOn" ${st.enabled ? 'checked' : ''}> Switched on</label></div>
+      <label>Questions per person per day <input type="number" id="akLimit" min="0" max="5000" value="${st.dailyLimit}" style="width:90px"></label><label title="All questions together, by everyone, per day. 0 means no team limit.">Questions for the whole team per day <input type="number" id="akTeam" min="0" max="5000" value="${st.teamDailyLimit}" style="width:90px"></label><label class="row"><input type="checkbox" id="akOn" ${st.enabled ? 'checked' : ''}> Switched on</label></div>
     <div class="row" style="margin-top:8px"><label class="row"><input type="checkbox" id="akContacts" ${st.includeContacts ? 'checked' : ''}> Also send phone numbers and e-mail addresses to Claude (leave off unless you really need it)</label></div>
     <div class="row" style="margin-top:12px"><button id="akSet">Save these settings</button><button class="g" id="akTest" ${st.configured ? '' : 'disabled'}>Test the connection</button><span id="akMsg" class="note"></span></div></div>
   <div class="panel"><h3>How to get the API key (about two minutes)</h3><ol style="margin:0;padding-left:20px;line-height:1.7">
@@ -102,12 +102,12 @@ async function renderAskAdmin(box) {
     <li>Under <b>Plans and billing</b>, add some credit. The API is paid by use and is billed separately from the Claude chat subscription.</li>
     <li>Under <b>API keys</b>, create a key, copy it, paste it above and press <b>Save key</b>, then <b>Test the connection</b>.</li></ol>
     <p class="note" style="margin-bottom:0">This computer needs internet access to reach Anthropic. If the test says the model is not known, type another model name from the list. <b>What is sent:</b> your question and the lead or prospect information Claude asks for (company names, countries, notes, requirement texts, values). E-mail addresses and phone numbers are removed unless you tick the box above. Check Anthropic's current terms for how API data is handled before you decide.</p></div>
-  <div class="panel"><h3>Use and questions asked</h3><p class="note" style="margin-top:0">Today: ${Object.entries(log.today).map(([u, n]) => esc(u) + ' ' + n).join(', ') || 'no questions yet'}. The last ${log.rows.length} are listed (newest first).</p>
+  <div class="panel"><h3>Use and questions asked</h3><p class="note" style="margin-top:0">Team today: ${st.teamUsedToday || 0}${st.teamDailyLimit ? ' of ' + st.teamDailyLimit : ''} questions. By person: ${Object.entries(log.today).map(([u, n]) => esc(u) + ' ' + n).join(', ') || 'no questions yet'}. The last ${log.rows.length} are listed (newest first).</p>
     <div class="tscroll"><table class="tbl"><thead><tr><th>When</th><th>Who</th><th>What</th><th>Question or company</th><th>Looked at</th><th class="num">Tokens in/out</th><th>Result</th></tr></thead><tbody>${log.rows.map(r => `<tr><td>${esc(new Date(r.at).toLocaleString())}</td><td>${esc(r.user)}</td><td>${esc(r.kind)}</td><td>${esc(r.q || '')}</td><td>${esc((r.tools || []).join(', '))}</td><td class="num">${r.in || ''}${r.out ? ' / ' + r.out : ''}</td><td>${r.ok ? '<span class="ok">ok</span>' : '<span class="bad">' + esc(r.error || 'failed') + '</span>'}</td></tr>`).join('') || '<tr><td colspan="7" class="empty">Nothing yet</td></tr>'}</tbody></table></div></div>`;
   const msg = t => ($('akMsg').textContent = t);
   const put = async body => { try { await api('/api/ai/settings', 'PUT', body); await askLoadStatus(); toast('Saved'); return true; } catch (e) { toast(e.message, 'bad'); return false; } };
   const s = $('akSave'); if (s) s.onclick = async () => { if (await put({ key: $('akKey').value })) renderAskAdmin(box); };
   const c = $('akClear'); if (c) c.onclick = async () => { if (confirm('Remove the saved API key? Ask Claude stops working until a key is added again.') && await put({ clearKey: true })) renderAskAdmin(box); };
-  $('akSet').onclick = async () => { if (await put({ model: $('akModel').value, dailyLimit: $('akLimit').value, enabled: $('akOn').checked, includeContacts: $('akContacts').checked })) renderAskAdmin(box); };
+  $('akSet').onclick = async () => { if (await put({ model: $('akModel').value, dailyLimit: $('akLimit').value, teamDailyLimit: $('akTeam').value, enabled: $('akOn').checked, includeContacts: $('akContacts').checked })) renderAskAdmin(box); };
   $('akTest').onclick = async () => { msg('Asking Claude to say OK…'); try { const r = await api('/api/ai/test', 'POST'); msg('Works: ' + r.model + ' answered "' + r.reply + '" in ' + (r.ms / 1000).toFixed(1) + ' s.'); $('akMsg').className = 'ok'; } catch (e) { $('akMsg').className = 'bad'; msg(e.message); } };
 }
