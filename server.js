@@ -532,14 +532,14 @@ async function api(req, res, url) {
   if (p === '/api/login/code' && m === 'POST') { // "Email me a sign-in code"
     const j = await json(), email = String(j.email || '').trim().toLowerCase(), ip = clientIp(req);
     if (!EMAIL_OK.test(email)) throw err(400, 'Type the e-mail address your administrator added for you');
-    if (!BREVO.canSend() && !OTP_DEV_LOG) throw err(503, 'Sign-in codes by e-mail are not set up on this server yet - sign in with your user ID and password');
+    if (!SMAIL.canSend() && !OTP_DEV_LOG) throw err(503, 'Sign-in codes by e-mail are not set up on this server yet - sign in with your user ID and password');
     if (!codeRate('ip|' + ip, 10, 15) || !codeRate('em|' + email, 3, 15)) throw err(429, 'Too many codes asked for - wait a few minutes and try again');
     const u = Object.values(store.users).find(x => x.active && (x.email || '') === email);
     if (u) {
       const code = String(crypto.randomInt(0, 1e6)).padStart(6, '0');
       CODES.set(email, { id: u.id, hash: sha(email + '|' + code), exp: Date.now() + CODE_MIN * 60e3, tries: 0 });
       const mail = codeMail(u.name || u.id, code);
-      if (BREVO.canSend()) BREVO.sendMail({ to: email, toName: u.name, from: MAIL_FROM, fromName: MAIL_FROM_NAME, subject: mail.subject, html: mail.html, text: mail.text })
+      if (SMAIL.canSend()) SMAIL.sendCode({ to: email, toName: u.name, subject: mail.subject, html: mail.html, text: mail.text }) // Outlook SMTP if set up, else / on failure Brevo
         .catch(e => console.error('Could not e-mail a sign-in code to ' + email + ': ' + e.message));
       else console.log('[OTP_DEV_LOG] sign-in code for ' + u.id + ' <' + email + '>: ' + code);
     }
@@ -638,6 +638,7 @@ async function api(req, res, url) {
   need(u, isPower(u), 'Only admin and marketing users can do this');
   if (p.startsWith('/api/users')) need(u, u.role === 'admin', 'Only an admin can manage logins and passwords');
   if (p === '/api/settings/fallback' && m === 'GET') return send(req, res, 200, { rates: store.settings.fxFallback });
+  if (p.startsWith('/api/users-mail')) { await SMAIL.handle(req, res, url, u, codeMail); return; } // Admin > Users > Sign-in code e-mail (signin-mail.js)
   if (p === '/api/users' && m === 'GET') return send(req, res, 200, { users: Object.values(store.users).map(userOut), roles: ROLES });
   if (p === '/api/users' && m === 'POST') {
     const j = await json(), id = String(j.id || '').trim().toLowerCase();
@@ -783,6 +784,7 @@ const PROS = require('./prospects.js')({ emailMasters, store, save, send, readBo
 const REM = require('./reminders.js')({ store, save, send, readBody, err, need, CRM });
 const CLAUDE = require('./claude.js')({ store, save, send, readBody, err, need, CRM, DATA, REM });
 const BREVO = require('./brevo.js')({ store, save, send, readBody, err, need, DATA });
+const SMAIL = require('./signin-mail.js')({ send, readBody, err, DATA, BREVO, FROM: MAIL_FROM, FROM_NAME: MAIL_FROM_NAME });
 const ERPN = require('./erpnext.js')({ store, save, send, readBody, err, need, DATA, CRM, saveLead }); // optional, off until set up under Admin > ERPNext
 const WEB = require('./webfetch.js')({ store, CRM, guessDomain: CLAUDE.guessDomain }), LOGO_RATE = new Map();
 const server = http.createServer((req, res) => {

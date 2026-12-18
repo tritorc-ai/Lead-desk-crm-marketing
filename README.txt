@@ -21,7 +21,12 @@ SIGN IN WITH AN E-MAILED CODE
 Besides user ID + password, people can click "Email me a sign-in code" on the sign-in screen, type their e-mail
 address and get a 6-digit code (works once, for 10 minutes). Only addresses typed in the Email column of
 Admin > Users work; leave it empty for password-only. User ID + password keeps working for everyone.
-  - The code is sent through Brevo with the same API key as Admin > Brevo e-mail (or BREVO_API_KEY).
+  - Fastest: send through Outlook / Microsoft 365. Under Admin > Users > "Sign-in code e-mail" enter a mailbox
+    (for example noreply@tritorc.com) and its password, server smtp.office365.com, port 587, then press
+    "Send me a test code e-mail". Microsoft 365 must allow "Authenticated SMTP" for that mailbox; the test says so
+    if it does not. Kept in data\signin-mail-secrets.json (not in backups; the password is never shown again).
+  - Otherwise, or when Outlook fails, the code is sent through Brevo with the same API key as Admin > Brevo e-mail
+    (or BREVO_API_KEY).
   - Sender: contact@tritorc.net "TRITORC" by default; change with the environment variables MAIL_FROM and
     MAIL_FROM_NAME. The sender address must be a verified sender in that Brevo account.
   - Someone with a temporary password who signs in with a code is not asked to change the password.
