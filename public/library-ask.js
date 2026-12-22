@@ -45,7 +45,9 @@
   }
 
   function byCat(items) { const m = new Map(); items.forEach(i => { if (!m.has(i.cat)) m.set(i.cat, []); m.get(i.cat).push(i); }); return m; }
+  let ALL = false;
   function listItems(items, max) {
+    if (ALL) max = 1e9;
     const out = []; let shown = 0;
     for (const [cat, list] of byCat(items)) {
       if (shown >= max) break;
@@ -104,12 +106,13 @@
   function pointwise(text) {
     return String(text).split('\n').map((l, i) => (i === 0 && !/^\s*-/.test(l)) || /^\s*-/.test(l) || !l.trim() || /:\s*$/.test(l) ? l : '- ' + l).join('\n');
   }
-  function answer(lib, kindHint, question) {
+  function answer(lib, kindHint, question, opt) {
+    ALL = !!(opt && opt.all);
     const raw = String(question || '').trim(); if (!raw) return answerRaw(lib, kindHint, raw);
     const f = fixTypos(lib, raw);
     let txt = pointwise(answerRaw(lib, kindHint, f.q));
     if (f.changed.length) txt += '\n\n(I read "' + f.changed.map(c => c[0]).join('", "') + '" as "' + f.changed.map(c => c[1]).join('", "') + '".)';
-    return txt;
+    ALL = false; return txt;
   }
   const whereWords = P => (P.teams.length ? 'by the ' + join(P.teams.map(short)) + ' team' : '') + (P.teams.length && P.countries.length ? ' in ' : '') + (!P.teams.length && P.countries.length ? 'in ' : '') + (P.countries.length ? join(P.countries) : '');
   function answerRaw(lib, kindHint, question) {

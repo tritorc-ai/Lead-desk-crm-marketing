@@ -146,13 +146,15 @@
   // ---------------------------------------------------------------- Ask the Library: a side bar (answers come only from the Library data, worked out in this browser)
   const ASK_EX = ['What does the Domestic team sell in India?', 'Which team sells hydraulic torque wrenches in Nigeria?', 'Where are tube expanders sold?', 'What is sold in Oman?', 'Which products are not sold anywhere?', 'Which countries does the USA team cover?'];
   // answers as points, with sub-points ("- " and "  - ")
-  function libMd(text) {
+  function libMd(text, mi) {
     const inl = s => esc(s).replace(/\*\*(.+?)\*\*/g, '<b>$1</b>');
     let html = '', depth = 0;
     const to = n => { while (depth < n) { html += '<ul>'; depth++; } while (depth > n) { html += '</ul>'; depth--; } };
     String(text).split('\n').forEach(line => {
       const m = /^(\s*)-\s+(.*)$/.exec(line);
-      if (m) { to(m[1].length >= 2 ? 2 : 1); html += `<li>${inl(m[2])}</li>`; }
+      const more = m && /^…and (\d+) more$/.exec(m[2]);
+      if (more && mi != null) { to(2); html += `<li><a href="#" class="lb-more" data-mi="${mi}">…and ${more[1]} more (click to show)</a></li>`; }
+      else if (m) { to(m[1].length >= 2 ? 2 : 1); html += `<li>${inl(m[2])}</li>`; }
       else if (!line.trim()) to(0); else { to(0); html += `<p>${inl(line)}</p>`; }
     });
     to(0); return html;
@@ -164,17 +166,21 @@
     const btn = $('lbAskBtn'); if (btn) btn.classList.toggle('g', !show);
     if (!show) return;
     const m = L.ask.msgs;
+    if (!L.ask.w) { try { L.ask.w = +localStorage.getItem('libAskW') || 0; } catch (x) { } } if (L.ask.w) p.style.width = Math.min(L.ask.w, innerWidth - 40) + 'px';
     p.innerHTML = `<div class="akh"><b>✦ Ask the Library</b><span class="grow"></span><button type="button" class="g" id="lbAskClr">Clear</button><button type="button" class="g" id="lbAskX" aria-label="Close">✕</button></div>
       <div class="lb-askn">Answers come only from the data in this Library and are worked out on this computer. Nothing is sent to Claude or any outside service.</div>
-      <div class="lb-askm" id="lbAskM">${m.length ? m.map(x => x.role === 'user' ? `<div class="ak-u">${esc(x.text)}</div>` : `<div class="ak-a">${libMd(x.text)}</div>`).join('') : '<div class="mut">Ask about regions, teams, products, services or countries.</div>'}</div>
+      <div class="lb-askm" id="lbAskM">${m.length ? m.map((x, i) => x.role === 'user' ? `<div class="ak-u">${esc(x.text)}</div>` : `<div class="ak-a">${libMd(x.text, i)}</div>`).join('') : '<div class="mut">Ask about regions, teams, products, services or countries.</div>'}</div>
       ${m.length ? '' : '<div class="lb-askp">' + ASK_EX.map(q => `<button type="button" class="g">${esc(q)}</button>`).join('') + '</div>'}
       <div class="lb-askin"><input id="lbAskQ" placeholder="Type a question…" autocomplete="off"><button type="button" id="lbAskGo">Ask</button></div>`;
-    const go = q => { q = String(q || '').trim(); if (!q) return; L.ask.msgs.push({ role: 'user', text: q }, { role: 'assistant', text: LibAsk.answer(L.lib, L.kind, q) }); syncAsk(); const mm = $('lbAskM'); if (mm) mm.scrollTop = mm.scrollHeight; };
+    const go = q => { q = String(q || '').trim(); if (!q) return; L.ask.msgs.push({ role: 'user', text: q }, { role: 'assistant', q, kind: L.kind, text: LibAsk.answer(L.lib, L.kind, q) }); syncAsk(); const mm = $('lbAskM'); if (mm) mm.scrollTop = mm.scrollHeight; };
     p.querySelector('#lbAskGo').onclick = () => go($('lbAskQ').value);
     p.querySelector('#lbAskQ').onkeydown = e => { if (e.key === 'Enter') go(e.target.value); };
     p.querySelector('#lbAskClr').onclick = () => { L.ask.msgs = []; syncAsk(); };
     p.querySelector('#lbAskX').onclick = () => { L.ask.open = false; syncAsk(); };
     const pr = p.querySelector('.lb-askp'); if (pr) pr.onclick = e => { const b = e.target.closest('button'); if (b) go(b.textContent); };
+    const mm0 = p.querySelector('#lbAskM'); if (mm0) mm0.onclick = e => { const a = e.target.closest('.lb-more'); if (!a) return; e.preventDefault(); const x = L.ask.msgs[+a.dataset.mi]; if (!x) return; const top = mm0.scrollTop; x.text = LibAsk.answer(L.lib, x.kind, x.q, { all: true }); syncAsk(); const m2 = $('lbAskM'); if (m2) m2.scrollTop = top; };
+    const grip = document.createElement('div'); grip.id = 'lbAskGrip'; grip.title = 'Drag to make this wider or narrower'; p.appendChild(grip);
+    grip.onpointerdown = e => { e.preventDefault(); grip.setPointerCapture(e.pointerId); const mv = ev => { const w = Math.max(340, Math.min(innerWidth - 40, innerWidth - ev.clientX)); L.ask.w = w; p.style.width = w + 'px'; }; const up = () => { grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); try { localStorage.setItem('libAskW', L.ask.w); } catch (x) { } }; grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up); };
     $('lbAskQ').focus();
   }
   document.addEventListener('click', e => { if (e.target.closest('#tabs')) setTimeout(() => { const p = $('libAskPanel'); if (p && S.tab !== 'lib') p.hidden = true; else if (p && S.tab === 'lib' && L.ask.open) syncAsk(); }, 0); });
