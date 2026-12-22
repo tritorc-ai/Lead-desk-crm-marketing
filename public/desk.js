@@ -431,9 +431,9 @@ function deskRender(keep) {
 }
 function deskTab(t) {
   document.body.dataset.tab = t;
-  $('heroTitle').textContent = { grid: 'Lead Desk', lb: 'Leaderboard', rep: 'Reports', io: 'Import / Export', adm: 'Admin' }[t] || 'Lead Desk';
-  $('advf').hidden = t === 'adm' || t === 'lb' || (t === 'grid' && !DK.allf);
-  $('chips').hidden = t === 'adm';
+  $('heroTitle').textContent = { grid: 'Lead Desk', lb: 'Leaderboard', rep: 'Reports', lib: 'Library', io: 'Import / Export', adm: 'Admin' }[t] || 'Lead Desk';
+  $('advf').hidden = t === 'adm' || t === 'lb' || t === 'lib' || (t === 'grid' && !DK.allf);
+  $('chips').hidden = t === 'adm' || t === 'lib';
 }
 
 // ------------------------------------------------------------------ Admin > Brevo e-mail

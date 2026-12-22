@@ -459,7 +459,7 @@ $('pPrev').onclick = () => { S.page = Math.max(0, S.page - 1); renderBody(); };
 $('pNext').onclick = () => { S.page++; renderBody(); };
 $('pgSize').onchange = e => { S.PS = e.target.value; ls.set('crm_ps', S.PS); S.page = 0; renderBody(); };
 function renderCurrent(keep) {
-  if (S.tab === 'grid') renderBody(keep); else if (S.tab === 'lb' && window.renderLeaderboard) renderLeaderboard(); else if (S.tab === 'rep' && window.renderReports) renderReports(); else if (S.tab === 'io' && window.renderIO) renderIO();
+  if (S.tab === 'grid') renderBody(keep); else if (S.tab === 'lb' && window.renderLeaderboard) renderLeaderboard(); else if (S.tab === 'rep' && window.renderReports) renderReports(); else if (S.tab === 'lib' && window.renderLibrary) renderLibrary(); else if (S.tab === 'io' && window.renderIO) renderIO();
 }
 function rerenderRow(l, k) {
   if (window.deskRow) deskRow(l);
@@ -871,8 +871,8 @@ function fillCascade(form, changed) {
 // ------------------------------------------------------------------ tabs, user menu, boot
 function showTab(t) {
   S.tab = t; saveState(); document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === t));
-  ['grid', 'lb', 'rep', 'io', 'adm'].forEach(s => ($(s).hidden = s !== t)); closePop(); refreshFilterUI(); if (window.deskTab) deskTab(t);
-  if (t === 'grid') { if (syncExtras()) layoutGrid(); else renderBody(); } else if (t === 'lb') { if (window.renderLeaderboard) renderLeaderboard(); } else if (t === 'rep') renderReports(); else if (t === 'io') renderIO(); else if (t === 'adm') renderAdmin();
+  ['grid', 'lb', 'rep', 'lib', 'io', 'adm'].forEach(s => ($(s).hidden = s !== t)); closePop(); refreshFilterUI(); if (window.deskTab) deskTab(t);
+  if (t === 'grid') { if (syncExtras()) layoutGrid(); else renderBody(); } else if (t === 'lb') { if (window.renderLeaderboard) renderLeaderboard(); } else if (t === 'rep') renderReports(); else if (t === 'lib') { if (window.renderLibrary) renderLibrary(); } else if (t === 'io') renderIO(); else if (t === 'adm') renderAdmin();
 }
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.t); };
 $('newBtn').onclick = () => openForm(null);

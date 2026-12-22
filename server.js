@@ -23,7 +23,7 @@ const FX_SOURCES = process.env.FX_TEST_URL ? [{ kind: 'A', url: process.env.FX_T
 
 // ------------------------------------------------------------------ storage (JSON files, written atomically)
 fs.mkdirSync(BAK, { recursive: true });
-const FILE = { leads: 'leads.json', users: 'users.json', masters: 'masters.json', settings: 'settings.json', rates: 'rates.json', prospects: 'prospects.json', events: 'events.json', pmasters: 'pmasters.json', media: 'media.json', sessions: 'sessions.json', maillog: 'maillog.json' };
+const FILE = { leads: 'leads.json', users: 'users.json', masters: 'masters.json', settings: 'settings.json', rates: 'rates.json', prospects: 'prospects.json', events: 'events.json', pmasters: 'pmasters.json', media: 'media.json', sessions: 'sessions.json', maillog: 'maillog.json', library: 'library.json' };
 function readJSON(name, dflt) {
   const f = path.join(DATA, FILE[name]);
   if (!fs.existsSync(f)) return dflt;
@@ -34,7 +34,7 @@ function readJSON(name, dflt) {
 const OLD = path.join(ROOT, 'data.json');
 if (!fs.existsSync(path.join(DATA, FILE.leads)) && fs.existsSync(OLD)) { fs.copyFileSync(OLD, path.join(DATA, FILE.leads)); console.log('Carried over leads from the old data.json'); }
 
-const store = { leads: readJSON('leads', {}), users: readJSON('users', {}), masters: readJSON('masters', null), settings: readJSON('settings', {}), rates: readJSON('rates', {}), prospects: readJSON('prospects', {}), events: readJSON('events', {}), pmasters: readJSON('pmasters', {}), media: readJSON('media', {}), maillog: readJSON('maillog', []) };
+const store = { leads: readJSON('leads', {}), users: readJSON('users', {}), masters: readJSON('masters', null), settings: readJSON('settings', {}), rates: readJSON('rates', {}), prospects: readJSON('prospects', {}), events: readJSON('events', {}), pmasters: readJSON('pmasters', {}), media: readJSON('media', {}), maillog: readJSON('maillog', []), library: readJSON('library', null) };
 // Sign-ins are remembered across restarts and updates (kept in sessions.json as a hash of each token, never the token itself), so people stay signed in for the whole day.
 const sha = t => require('crypto').createHash('sha256').update(String(t || '')).digest('hex');
 const SESS = new Map(Object.entries(readJSON('sessions', {})).filter(([, v]) => v && v.exp > Date.now()));
@@ -119,13 +119,15 @@ function save(k) { dirty.add(k); if (!timer) timer = setTimeout(flush, 800); }
 process.on('exit', () => { try { dirty.add('sessions'); flush(); } catch (e) { /* nothing more to do */ } });
 // an unexpected problem must never take the CRM down for everybody
 process.on('uncaughtException', e => { console.error('Unexpected error (the CRM keeps running):', e && e.stack || e); try { flush(); } catch (e2) { /* ignore */ } });
+// Library (who sells what and where): first start copies seed-library.json (from the Excel sheets); after that only an admin changes it
+if (!store.library) { try { store.library = JSON.parse(fs.readFileSync(path.join(ROOT, 'seed-library.json'), 'utf8')); save('library'); } catch (e) { store.library = { v: 1, pcols: [], scols: [], papps: [], sapps: [], products: [], services: [], erp: { products: [], services: [] }, history: [] }; } }
 process.on('unhandledRejection', e => console.error('Unexpected error (the CRM keeps running):', e && e.stack || e));
 
 // one dated backup per day, keep the newest 30
 function backupNow(tag, only) { // only = 'pros' copies just the event-prospect files
   try {
     flush();
-    for (const nm of ['prospects', 'events', 'media']) { // the pre-CRM data gets the same daily copy (newest 30 of each)
+    for (const nm of ['prospects', 'events', 'media', 'library']) { // the pre-CRM data gets the same daily copy (newest 30 of each)
       const src = path.join(DATA, FILE[nm]); if (!fs.existsSync(src)) continue;
       const dst = path.join(BAK, nm + '-' + (tag || new Date().toISOString().slice(0, 10)) + '.json'); if (!tag && fs.existsSync(dst)) continue;
       fs.copyFileSync(src, dst);
@@ -583,6 +585,19 @@ async function api(req, res, url) {
   if (p.startsWith('/api/erpnext/')) { await ERPN.handle(req, res, url, u); return; } // e-mail status from Brevo (brevo.js)
   if (p.startsWith('/api/reminders')) { await REM.handle(req, res, url, u); return; } // what needs attention today (reminders.js)
   if (p.startsWith('/api/p/')) { await PROS.handle(req, res, url, u); return; } // event & webinar prospects (prospects.js)
+
+  // ---- library: everybody signed in can read it; only an admin can change it
+  if (p === '/api/library' && m === 'GET') return send(req, res, 200, store.library);
+  if (p === '/api/library' && m === 'PUT') {
+    need(u, u.role === 'admin', 'Only an admin can change the Library');
+    const j = await json(), n = j.library || {};
+    if (j.base && store.library.updated && j.base !== store.library.updated) throw err(409, 'Someone else changed the Library meanwhile - reload and try again');
+    for (const k of ['pcols', 'scols', 'papps', 'sapps', 'products', 'services']) if (!Array.isArray(n[k])) throw err(400, 'The Library data is not complete (' + k + ')');
+    const lib = { v: 1, pcols: n.pcols, scols: n.scols, papps: n.papps, sapps: n.sapps, products: n.products, services: n.services, erp: n.erp || store.library.erp || { products: [], services: [] } };
+    lib.updated = new Date().toISOString(); lib.updatedBy = u.name || u.id;
+    lib.history = (store.library.history || []).concat([{ at: lib.updated, by: u.name || u.id, note: String(j.note || 'Edited').slice(0, 300) }]).slice(-500);
+    store.library = lib; save('library'); return send(req, res, 200, lib);
+  }
 
   // ---- leads
   if (p === '/api/leads' && m === 'GET') {
