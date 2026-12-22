@@ -148,17 +148,27 @@
   }
   // Chance (0-100 %) that the lead becomes an order. Starts from how far the lead has got (disposition), then moves up or down
   // with the lead grade / A-B-C-D qualification, the purchase timeline and whether it is an existing customer.
-  function convProb(l, sc) {
+  const convProb = (l, sc) => convWhy(l, sc).p;
+  // same calculation, plus three plain-words reasons (stage / quality / customer) for the hover text
+  function convWhy(l, sc) {
+    sc = sc || score(l);
     const d = nzs(l.Disposition);
-    if (/won|^sale/.test(d) || (l['Booking Date'] && num(l['Revenue Generated']) !== '')) return 100;
-    if (/lost|rejected|junk|unqualified/.test(d) || l['Lost Disposition After Quotation'] || l['Rejected Reason']) return 0;
-    let p = /quotation sent/.test(d) || l['Quotation Sent Date'] ? 40 : /contact/.test(d) ? 22 : /feedback/.test(d) ? 14 : 10;
+    if (/won|^sale/.test(d) || (l['Booking Date'] && num(l['Revenue Generated']) !== '')) return { p: 100, why: ['Stage: the order is won.', 'Quality: no longer matters.', 'Customer: already converted.'] };
+    if (/lost|rejected|junk|unqualified/.test(d) || l['Lost Disposition After Quotation'] || l['Rejected Reason']) return { p: 0, why: ['Stage: the lead is lost / rejected.', 'Quality: no longer matters.', 'Customer: no chance of an order now.'] };
+    const quoted = /quotation sent/.test(d) || l['Quotation Sent Date'], contact = /contact/.test(d);
+    let p = quoted ? 40 : contact ? 22 : /feedback/.test(d) ? 14 : 10;
+    const stage = quoted ? 'quotation already sent' : contact ? 'contact established' : /feedback/.test(d) ? 'waiting for first feedback' : 'early stage';
     const g = (sc && sc.grade) || nzs(l['ABC Lead Qualification']).toUpperCase().slice(0, 1);
-    p += { A: 20, B: 10, C: 0, D: -6 }[g] || 0;
-    p += { 'immediate (within a month)': 12, '1 to 3 months': 8, '3 to 6 months': 3, 'more than 6 months': -3 }[nzs(l['Purchase Timeline'])] || 0;
-    if (nzs(l['Existing Customer']) === 'yes') p += 8;
-    return Math.max(2, Math.min(95, p));
+    const gp = { A: 20, B: 10, C: 0, D: -6 }[g] || 0, tl = nzs(l['Purchase Timeline']);
+    const tp = { 'immediate (within a month)': 12, '1 to 3 months': 8, '3 to 6 months': 3, 'more than 6 months': -3 }[tl] || 0;
+    const ex = nzs(l['Existing Customer']) === 'yes' ? 8 : 0;
+    p += gp + tp + ex;
+    const sg = n => (n > 0 ? '+' : '') + n;
+    const q = g ? 'grade ' + g + ' (' + sg(gp) + ')' : 'no lead grade yet (0)';
+    const t = tl && tl !== 'not set' ? ', buying ' + tl + ' (' + sg(tp) + ')' : ', buying time not known (0)';
+    return { p: Math.max(2, Math.min(95, p)), why: ['Stage: ' + stage + ' — starts at ' + (quoted ? 40 : contact ? 22 : /feedback/.test(d) ? 14 : 10) + '%.', 'Quality: ' + q + t + '.', 'Customer: ' + (ex ? 'existing customer (+8).' : 'new customer (0).')] };
   }
+
   const inrOf = (value, rate) => (value === '' || value == null || rate === '' || rate == null || isNaN(value) || isNaN(rate) ? '' : Math.round(+value * +rate * 100) / 100);
 
   // ------------------------------------------------------------------ text helpers
@@ -369,7 +379,7 @@
 
   return {
     WD, MON, FYMON, ENTITIES, FIELDS, FMAP, GROUP, FX, PEGS, pad,
-    ymd, isYmd, dd, fyOf, fyShort, fyNow, fmtDate, fmtMonth, monthIdxFY, derive, inrOf, FYS,
+    ymd, isYmd, dd, fyOf, fyShort, fyNow, fmtDate, fmtMonth, monthIdxFY, derive, convWhy, inrOf, FYS,
     nzs, splitMulti, joinMulti, canon, num, normalizeLead, wantKinds, catOptions, nameOptions, allMains,
     score, isQuote, isSale, isLost, isRej, isOngoing, psKind, quoteDate, saleDate, has,
     REGIONS, STATES, REGION_OF, guessState, COUNTRY_ALIAS, inr, compact,

@@ -116,17 +116,18 @@ function tagsHTML(l) {
   if (l['Existing Customer'] === 'Yes') add('Existing customer', 't-grey');
   return t.join('');
 }
+const whyTip = l => esc("Why " + l["Conversion Probability %"] + "%?\n" + C.convWhy(l).why.map((w, i) => (i + 1) + ". " + w).join("\n"));
 function probHTML(l) {
   const p = l['Conversion Probability %']; if (p === '' || p == null) return '<span class="mut">—</span>';
   const k = p >= 70 ? 'hi' : p >= 40 ? 'mid' : p >= 20 ? 'lo' : 'vlo';
-  return `<span class="pbadge p-${k}" title="Chance that this lead converts to an order">${esc(p)}%</span><div class="pbar"><i style="width:${+p}%"></i></div>`;
+  return `<span class="pbadge p-${k}" title="${whyTip(l)}">${esc(p)}%</span><div class="pbar"><i style="width:${+p}%"></i></div>`;
 }
 function gradeHTML(l, noProb) {
   const g = l['Lead Grade'], q = l['ABC Lead Qualification'], cls = x => ({ A: 'g-a', B: 'g-b', C: 'g-c', D: 'g-d' }[x] || 'g-d');
   const pill = g ? `<span class="gpill ${cls(g)}" title="Lead grade from the lead-quality answers, score ${esc(l['Lead Score'])} of 100">${esc(g)}<small>${esc(l['Lead Score'])}</small></span>`
     : q ? `<span class="gpill ${cls(q)}" title="Lead qualification ${esc(q)}">${esc(q)}</span>` : '<span class="mut">—</span>';
   const r = Math.max(0, Math.min(5, +l['Salesperson Rating'] || 0));
-  const cp = l['Conversion Probability %'], prob = cp === '' || cp == null ? '' : `<div class="cprob" title="Chance that this lead converts to an order">${esc(cp)}% likely</div>`;
+  const cp = l['Conversion Probability %'], prob = cp === '' || cp == null ? '' : `<div class="cprob" title="${whyTip(l)}">${esc(cp)}% likely</div>`;
   return pill + (noProb ? '' : prob) + `<div class="stars" title="${r ? 'Salesperson rating ' + r + ' of 5' : 'Salesperson rating not given'}" aria-label="${r ? 'Rated ' + r + ' of 5' : 'Not rated'}">${'<b>★</b>'.repeat(r)}${'★'.repeat(5 - r)}</div>`;
 }
 function stHTML(l) {
