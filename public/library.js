@@ -167,7 +167,7 @@
     if (!show) return;
     const m = L.ask.msgs;
     if (!L.ask.w) { try { L.ask.w = +localStorage.getItem('libAskW') || 0; } catch (x) { } } if (L.ask.w) p.style.width = Math.min(L.ask.w, innerWidth - 40) + 'px';
-    p.innerHTML = `<div class="akh"><b>✦ Ask the Library</b><span class="grow"></span><button type="button" class="g" id="lbAskClr">Clear</button><button type="button" class="g" id="lbAskX" aria-label="Close">✕</button></div>
+    p.innerHTML = `<div class="akh"><b>✦ Ask the Library</b><span class="grow"></span><button type="button" class="g" id="lbAskWide" title="Make wider / narrower">⤢ Expand</button><button type="button" class="g" id="lbAskClr">Clear</button><button type="button" class="g" id="lbAskX" aria-label="Close">✕</button></div>
       <div class="lb-askn">Answers come only from the data in this Library and are worked out on this computer. Nothing is sent to Claude or any outside service.</div>
       <div class="lb-askm" id="lbAskM">${m.length ? m.map((x, i) => x.role === 'user' ? `<div class="ak-u">${esc(x.text)}</div>` : `<div class="ak-a">${libMd(x.text, i)}</div>`).join('') : '<div class="mut">Ask about regions, teams, products, services or countries.</div>'}</div>
       ${m.length ? '' : '<div class="lb-askp">' + ASK_EX.map(q => `<button type="button" class="g">${esc(q)}</button>`).join('') + '</div>'}
@@ -179,7 +179,8 @@
     p.querySelector('#lbAskX').onclick = () => { L.ask.open = false; syncAsk(); };
     const pr = p.querySelector('.lb-askp'); if (pr) pr.onclick = e => { const b = e.target.closest('button'); if (b) go(b.textContent); };
     const mm0 = p.querySelector('#lbAskM'); if (mm0) mm0.onclick = e => { const a = e.target.closest('.lb-more'); if (!a) return; e.preventDefault(); const x = L.ask.msgs[+a.dataset.mi]; if (!x) return; const top = mm0.scrollTop; x.text = LibAsk.answer(L.lib, x.kind, x.q, { all: true }); syncAsk(); const m2 = $('lbAskM'); if (m2) m2.scrollTop = top; };
-    const grip = document.createElement('div'); grip.id = 'lbAskGrip'; grip.title = 'Drag to make this wider or narrower'; p.appendChild(grip);
+    p.querySelector('#lbAskWide').onclick = () => { const big = Math.round(innerWidth * 0.75), cur = p.getBoundingClientRect().width; L.ask.w = cur > 600 ? 460 : big; p.style.width = L.ask.w + 'px'; try { localStorage.setItem('libAskW', L.ask.w); } catch (x) { } };
+    const grip = document.createElement('div'); grip.id = 'lbAskGrip'; grip.title = 'Drag to make this wider or narrower'; grip.innerHTML = '<i></i>'; p.appendChild(grip);
     grip.onpointerdown = e => { e.preventDefault(); grip.setPointerCapture(e.pointerId); const mv = ev => { const w = Math.max(340, Math.min(innerWidth - 40, innerWidth - ev.clientX)); L.ask.w = w; p.style.width = w + 'px'; }; const up = () => { grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); try { localStorage.setItem('libAskW', L.ask.w); } catch (x) { } }; grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up); };
     $('lbAskQ').focus();
   }
