@@ -636,3 +636,7 @@ dialog.lbdlg .lbav,dialog.lbdlg .lbav img,dialog.lbdlg .lbav>span{width:84px;hei
 .kpi .ksub span{display:flex;flex-direction:column;font-size:11px;color:var(--muted,#6b7a90)}
 .kpi .ksub i{font-style:normal}
 .kpi .ksub b{display:block;font-size:14px;line-height:1.3;color:var(--ink,#1c2a3a)}
+.cprob{font-size:11px;font-weight:600;color:#0f766e;margin-top:2px;white-space:nowrap}
+.pbadge{display:inline-block;font-weight:700;font-size:13px;padding:2px 9px;border-radius:999px}
+.p-hi{background:#dcfce7;color:#166534}.p-mid{background:#fef3c7;color:#92400e}.p-lo{background:#ffedd5;color:#9a3412}.p-vlo{background:#fee2e2;color:#991b1b}
+.pbar{height:4px;border-radius:3px;background:#e5e7eb;margin-top:5px;width:64px;margin-left:auto}.pbar i{display:block;height:100%;border-radius:3px;background:#0f766e}

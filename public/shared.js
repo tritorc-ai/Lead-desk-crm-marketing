@@ -82,7 +82,7 @@
     // group C: lead quality, sales visit and follow-through (ideas taken from the Lead Desk screens) - sales and marketing both fill these
     F('Company Size', 's', 'C', 'Lead quality', { list: 'Company Size' }), F('Possible Distributor', 's', 'C', 'Lead quality', { list: 'Possible Distributor' }), F('Other Verticals', 'm', 'C', 'Lead quality', { list: 'Other Verticals' }),
     F('Account Type', 's', 'C', 'Lead quality', { list: 'Account Type' }), F('Province / Region', 't', 'C', 'Lead quality'), F('Worth Doing Business With', 's', 'C', 'Lead quality', { list: 'Worth Doing Business With' }),
-    F('Key Account Name', 't', 'C', 'Lead quality'), F('Lead Score', 'a', 'C', 'Lead quality'), F('Lead Grade', 'a', 'C', 'Lead quality'),
+    F('Key Account Name', 't', 'C', 'Lead quality'), F('Lead Score', 'a', 'C', 'Lead quality'), F('Lead Grade', 'a', 'C', 'Lead quality'), F('Conversion Probability %', 'a', 'C', 'Lead quality'),
     F('Visit Status', 's', 'C', 'Sales visit', { list: 'Visit Status' }), F('Visit Date', 'd', 'C', 'Sales visit'), F('Who Goes', 't', 'C', 'Sales visit'), F('Visit Purpose', 't', 'C', 'Sales visit'), F('Visit Outcome', 'x', 'C', 'Sales visit'),
     F('Purchase Timeline', 's', 'C', 'Follow-through', { list: 'Purchase Timeline' }), F('Next Follow-up', 'd', 'C', 'Follow-through'), F('Next Action Required', 'x', 'C', 'Follow-through'), F('Depth of Discussion', 'x', 'C', 'Follow-through'),
     F('Salesperson Rating', 's', 'C', 'Follow-through', { list: 'Salesperson Rating' }), F('Expected Value Range', 's', 'C', 'Follow-through', { list: 'Expected Value Range' }),
@@ -143,7 +143,21 @@
     l['Delivery Time'] = dd(l['Booking Date'], l['Delivery Date']); // booking -> delivery (as in the sheet formula)
     l['Days to Open'] = dd(d, l['Lead Opened On']);
     const sc = score(l); l['Lead Score'] = sc.filled ? sc.total : ''; l['Lead Grade'] = sc.grade;
+    l['Conversion Probability %'] = convProb(l, sc);
     return l;
+  }
+  // Chance (0-100 %) that the lead becomes an order. Starts from how far the lead has got (disposition), then moves up or down
+  // with the lead grade / A-B-C-D qualification, the purchase timeline and whether it is an existing customer.
+  function convProb(l, sc) {
+    const d = nzs(l.Disposition);
+    if (/won|^sale/.test(d) || (l['Booking Date'] && num(l['Revenue Generated']) !== '')) return 100;
+    if (/lost|rejected|junk|unqualified/.test(d) || l['Lost Disposition After Quotation'] || l['Rejected Reason']) return 0;
+    let p = /quotation sent/.test(d) || l['Quotation Sent Date'] ? 40 : /contact/.test(d) ? 22 : /feedback/.test(d) ? 14 : 10;
+    const g = (sc && sc.grade) || nzs(l['ABC Lead Qualification']).toUpperCase().slice(0, 1);
+    p += { A: 20, B: 10, C: 0, D: -6 }[g] || 0;
+    p += { 'immediate (within a month)': 12, '1 to 3 months': 8, '3 to 6 months': 3, 'more than 6 months': -3 }[nzs(l['Purchase Timeline'])] || 0;
+    if (nzs(l['Existing Customer']) === 'yes') p += 8;
+    return Math.max(2, Math.min(95, p));
   }
   const inrOf = (value, rate) => (value === '' || value == null || rate === '' || rate == null || isNaN(value) || isNaN(rate) ? '' : Math.round(+value * +rate * 100) / 100);
 

@@ -116,12 +116,18 @@ function tagsHTML(l) {
   if (l['Existing Customer'] === 'Yes') add('Existing customer', 't-grey');
   return t.join('');
 }
-function gradeHTML(l) {
+function probHTML(l) {
+  const p = l['Conversion Probability %']; if (p === '' || p == null) return '<span class="mut">—</span>';
+  const k = p >= 70 ? 'hi' : p >= 40 ? 'mid' : p >= 20 ? 'lo' : 'vlo';
+  return `<span class="pbadge p-${k}" title="Chance that this lead converts to an order">${esc(p)}%</span><div class="pbar"><i style="width:${+p}%"></i></div>`;
+}
+function gradeHTML(l, noProb) {
   const g = l['Lead Grade'], q = l['ABC Lead Qualification'], cls = x => ({ A: 'g-a', B: 'g-b', C: 'g-c', D: 'g-d' }[x] || 'g-d');
   const pill = g ? `<span class="gpill ${cls(g)}" title="Lead grade from the lead-quality answers, score ${esc(l['Lead Score'])} of 100">${esc(g)}<small>${esc(l['Lead Score'])}</small></span>`
     : q ? `<span class="gpill ${cls(q)}" title="Lead qualification ${esc(q)}">${esc(q)}</span>` : '<span class="mut">—</span>';
   const r = Math.max(0, Math.min(5, +l['Salesperson Rating'] || 0));
-  return pill + `<div class="stars" title="${r ? 'Salesperson rating ' + r + ' of 5' : 'Salesperson rating not given'}" aria-label="${r ? 'Rated ' + r + ' of 5' : 'Not rated'}">${'<b>★</b>'.repeat(r)}${'★'.repeat(5 - r)}</div>`;
+  const cp = l['Conversion Probability %'], prob = cp === '' || cp == null ? '' : `<div class="cprob" title="Chance that this lead converts to an order">${esc(cp)}% likely</div>`;
+  return pill + (noProb ? '' : prob) + `<div class="stars" title="${r ? 'Salesperson rating ' + r + ' of 5' : 'Salesperson rating not given'}" aria-label="${r ? 'Rated ' + r + ' of 5' : 'Not rated'}">${'<b>★</b>'.repeat(r)}${'★'.repeat(5 - r)}</div>`;
 }
 function stHTML(l) {
   const d = l.Disposition; if (!d) return '<span class="mut">—</span>';
@@ -155,7 +161,8 @@ function rowHTML_D(l) {
 <td class="c-star">${starHTML(l)}</td>
 <td class="c-lead"><div class="who">${avatarHTML(l)}<div class="wt"><a href="#" class="nm" data-open>${esc(t.nm)}</a>${t.sub ? `<div class="sb" title="${esc(t.sub)}">${esc(t.sub)}</div>` : ''}${t.rq ? `<div class="rq" title="${esc(t.rq)}">${esc(t.rq)}</div>` : ''}<div class="tags">${tagsHTML(l)}</div></div></div></td>
 <td class="c-sp">${esc(l.Salesperson) || '<span class="mut">Not assigned</span>'}</td>
-<td class="c-gr">${gradeHTML(l)}</td>
+<td class="c-gr">${gradeHTML(l, 1)}</td>
+<td class="c-pr num">${probHTML(l)}</td>
 <td class="c-en"><span class="dt">${esc(dshort(l.Date))}</span>${medHTML(l)}</td>
 <td class="c-lq num">${lq(l)}</td>
 <td class="c-val num">${qvHTML(l)}</td>
@@ -176,6 +183,7 @@ ${t.rq ? `<p class="rq2">${esc(t.rq)}</p>` : ''}<div class="tags">${tagsHTML(l)}
 // ------------------------------------------------------------------ sorting for the list
 const SORTS = {
   lead: l => (l.Name || l['Company Name'] || '').toLowerCase(), sp: l => (l.Salesperson || '').toLowerCase(),
+  prob: l => (l['Conversion Probability %'] === '' || l['Conversion Probability %'] == null ? null : +l['Conversion Probability %']),
   grade: l => (l['Lead Score'] !== '' && l['Lead Score'] != null ? 100 + +l['Lead Score'] : { A: 4, B: 3, C: 2, D: 1 }[l['ABC Lead Qualification']] || null),
   date: l => l.Date || null, lq: l => (l['Time to Send Quotation'] === '' ? null : +l['Time to Send Quotation']), value: l => valueOf(l) || null,
   qv: l => +l['Quote Value INR'] || null, sv: l => +l['Revenue INR'] || null,
@@ -313,7 +321,7 @@ function optList(id, label, allLab, F) {
 function datePreset() {
   const t = today(), fy = C.fyNow(), fys = fy.slice(0, 4) + '-04-01';
   if (!S.from && !S.to) return '';
-  if (S.to === t) { if (S.from === t) return 'today'; if (S.from === addDays(t, -6)) return '7'; if (S.from === addDays(t, -29)) return '30'; if (S.from === t.slice(0, 8) + '01') return 'month'; if (S.from === fys) return 'fy'; }
+  if (S.to === t) { if (S.from === t) return 'today'; if (S.from === addDays(t, -6)) return '7'; if (S.from === addDays(t, -14)) return '15'; if (S.from === addDays(t, -29)) return '30'; if (S.from === t.slice(0, 8) + '01') return 'month'; if (S.from === fys) return 'fy'; }
   return 'custom';
 }
 function deskSyncControls() {
@@ -327,6 +335,7 @@ function deskSyncControls() {
   seg('dkMed', 'Source Medium'); seg('dkAbc', 'ABC Lead Qualification');
   const p = datePreset() || ($('dkDate').dataset.custom ? 'custom' : ''); $('dkDate').value = p; const showD = p === 'custom';
   $('dkFrom').hidden = $('dkTo').hidden = !showD; $('dkFrom').nextElementSibling.hidden = !showD; $('dkFrom').value = S.from; $('dkTo').value = S.to;
+  $('dk15').setAttribute('aria-pressed', datePreset() === '15'); $('dk15').classList.toggle('on', datePreset() === '15');
   const st = one('star') === 'Yes'; $('dkStar').setAttribute('aria-pressed', st); $('dkStar').classList.toggle('on', st);
   $('dkAll').setAttribute('aria-pressed', DK.allf); $('dkAll').classList.toggle('on', DK.allf);
   const nHidden = FILTERS.filter(F => S.f[F.id] && S.f[F.id].size && !['Country', 'Salesperson', 'Team', 'Disposition', 'Source Medium', 'ABC Lead Qualification', 'star', 'brevo'].includes(F.id)).length;
@@ -336,7 +345,7 @@ function deskSyncControls() {
 }
 
 // ------------------------------------------------------------------ list (Table / Cards)
-const TH = [['', ''], ['lead', 'Lead', 'c-lead'], ['sp', 'Salesperson'], ['grade', 'Grade · rating'], ['date', 'Enquiry'], ['lq', 'Lead → quote', 'num'], ['qv', 'Quote value', 'num'], ['sv', 'Sale value', 'num'], ['mail', 'E-mail'], ['status', 'Status'],
+const TH = [['', ''], ['lead', 'Lead', 'c-lead'], ['sp', 'Salesperson'], ['grade', 'Grade · rating'], ['prob', 'Conversion %', 'num'], ['date', 'Enquiry'], ['lq', 'Lead → quote', 'num'], ['qv', 'Quote value', 'num'], ['sv', 'Sale value', 'num'], ['mail', 'E-mail'], ['status', 'Status'],
   ['no', 'CRM lead no.', 'c-id'], ['ref', 'ERP / CRM ref', 'c-id'], ['deal', 'Deal no.', 'c-id'], ['qno', 'Quotation no.', 'c-id'], ['so', 'Sales order no.', 'c-id']];
 const ASC = ['lead', 'sp', 'status', 'no', 'ref', 'deal', 'qno', 'so'];
 function drawList(keep) {
@@ -385,6 +394,7 @@ function deskInit() {
   $('dkSt').onchange = e => setOne('Disposition', e.target.value); $('dkMail').onchange = e => setOne('brevo', e.target.value);
   $('dkMed').onclick = e => { const b = e.target.closest('button'); if (b) setOne('Source Medium', b.dataset.v); };
   $('dkAbc').onclick = e => { const b = e.target.closest('button'); if (b) setOne('ABC Lead Qualification', b.dataset.v); };
+  $('dk15').onclick = () => { const t = today(); if (datePreset() === '15') setDates('', ''); else setDates(addDays(t, -14), t); };
   $('dkStar').onclick = () => setOne('star', one('star') === 'Yes' ? '' : 'Yes');
   $('dkAll').onclick = () => { DK.allf = !DK.allf; ls.set('crm_allf', DK.allf ? '1' : '0'); deskTab(S.tab); deskSyncControls(); };
   $('dkView').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.v !== DK.view) setView(b.dataset.v); };
@@ -395,7 +405,7 @@ function deskInit() {
   $('dkDate').onchange = e => {
     const v = e.target.value, t = today(); delete e.target.dataset.custom;
     if (v === 'custom') { e.target.dataset.custom = '1'; deskSyncControls(); $('dkFrom').focus(); return; }
-    const from = { '': '', today: t, 7: addDays(t, -6), 30: addDays(t, -29), month: t.slice(0, 8) + '01', fy: C.fyNow().slice(0, 4) + '-04-01' }[v];
+    const from = { '': '', today: t, 7: addDays(t, -6), 15: addDays(t, -14), 30: addDays(t, -29), month: t.slice(0, 8) + '01', fy: C.fyNow().slice(0, 4) + '-04-01' }[v];
     setDates(from, v ? t : '');
   };
   $('dkFrom').onchange = e => setDates(e.target.value, S.to); $('dkTo').onchange = e => setDates(S.from, e.target.value);

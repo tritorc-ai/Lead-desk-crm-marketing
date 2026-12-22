@@ -204,6 +204,7 @@ const FILTERS = [
   fld('Whether Ongoing', 'Ongoing?'), fld('Existing Customer'),
   fld('hasq', 'Quotation sent?', { get: l => [C.isQuote(l) ? 'Yes' : 'No'], fixed: [{ v: 'Yes' }, { v: 'No' }] }),
   fld('hasw', 'Order won?', { get: l => [C.isSale(l) ? 'Yes' : 'No'], fixed: [{ v: 'Yes' }, { v: 'No' }] }),
+  fld('prob', 'Conversion probability', { get: l => { const p = l['Conversion Probability %']; return [p === '' || p == null ? '(blank)' : p >= 70 ? '70% and above' : p >= 40 ? '40 to 69%' : p >= 20 ? '20 to 39%' : 'Below 20%']; }, fixed: ['70% and above', '40 to 69%', '20 to 39%', 'Below 20%'].map(v => ({ v })) }),
   fld('Lead Grade', 'Lead grade (score)'), fld('Company Size'), fld('Worth Doing Business With', 'Worth doing business with'), fld('Possible Distributor'), fld('Account Type'), fld('Visit Status'), fld('Purchase Timeline'), fld('Salesperson Rating', 'Salesperson rating'),
   fld('star', 'Starred', { get: l => [l.Starred ? 'Yes' : 'No'], fixed: [{ v: 'Yes', label: 'Starred' }, { v: 'No', label: 'Not starred' }] }),
   fld('brevo', 'E-mail status', { get: l => [window.brevoLabel ? brevoLabel(l) : 'Not checked'], fixed: ['Read', 'Unread', 'Sent', 'Bounced', 'Unsent', 'No email', 'Not checked'].map(v => ({ v })) }),
@@ -774,6 +775,18 @@ function wireForm(form, l, isNew) {
     out.value = C.inr(v * +rate.value);
   };
   const d0 = el('Salesperson') ? spDetails(el('Salesperson').value) : {}, spAuto = { 'Salesperson Phone': d0.phone || '', 'Salesperson Email': d0.email || '', Team: d0.team || '', 'Team Manager': d0.manager || '' };
+  // New lead: tick "Email Verified" as soon as an e-mail is typed, except for webinar leads (those are ticked by hand).
+  if (isNew && el('Email') && el('Email Verified')) {
+    let manual = false; // the person ticked / unticked it themselves: leave it alone from then on
+    const isWebinar = () => /webinar/i.test((el('Source') && el('Source').value) || '');
+    const autoVerify = () => {
+      if (manual || el('Email Verified').disabled) return;
+      el('Email Verified').checked = !isWebinar() && /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(el('Email').value.trim());
+    };
+    el('Email Verified').addEventListener('change', () => (manual = true));
+    el('Email').addEventListener('input', autoVerify);
+    if (el('Source')) el('Source').addEventListener('change', autoVerify);
+  }
   form.addEventListener('change', async e => {
     const n = e.target.name || '';
     if (n === 'Main Category' || n === 'Product Category' || n === 'Product/Service') fillCascade(form, n);
