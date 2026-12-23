@@ -522,8 +522,22 @@ function metaLead(r, entity) {
   const extra = extra0 || (r.form ? 'Meta form: ' + String(r.form).replace(/\s+/g, ' ').trim() : '') + (!phone && !email ? (r.form ? ' · ' : '') + 'no phone or email came with this lead from Meta' : '');
   const t = new Date(r.created); const ok = !isNaN(t), date = new Date((ok ? t.getTime() : Date.now()) + 19800000).toISOString().slice(0, 10); // India time
   const plat = /insta|^ig$/i.test(r.platform) ? 'Instagram' : /face|^fb$/i.test(r.platform) ? 'Facebook' : /^an$|audience/i.test(r.platform) ? 'Audience Network' : /^msg$|messenger/i.test(r.platform) ? 'Messenger' : (r.platform ? String(r.platform) : '');
+  // product, service and industry from the form answers (only where the answer clearly matches the CRM's own lists)
+  const ans = k => (f.get(k) || ['', ''])[1], pick = {};
+  const all = nz((r.form || '') + ' ' + (r.campaign || '') + ' ' + (r.ad || '') + ' ' + [...f.values()].map(([k, v]) => k + ' ' + v).join(' '));
+  if (f.size && /torquewrench|htw/.test(all)) { // only when the lead came with form answers (the short Leads Centre file has none)
+    const want = nz(ans('whatareyoulookingfor')), prod = nz(ans('whichhydraulictorquewrenchareyouinterestedin'));
+    pick['Main Category'] = 'Controlled Bolting Segment';
+    if (/service|maintenance/.test(want)) { pick['Product/Service'] = 'Service'; pick['Product Category'] = 'Torqueing'; }
+    else {
+      pick['Product/Service'] = 'Product Sale'; pick['Product Category'] = 'Torque Wrenches';
+      if (/ultralow|slim/.test(prod)) pick['Product Name'] = 'Slim Hex Drive Type'; else if (/lowprofile/.test(prod)) pick['Product Name'] = 'Hex Drive Type'; else if (/squaredrive/.test(prod)) pick['Product Name'] = 'Square Drive Type';
+    }
+  }
+  const ind = nz(ans('whichindustryareyouin')); if (/oilgas/.test(ind)) pick['Industry Type'] = 'Oil and Gas'; else if (/wind/.test(ind)) pick['Industry Type'] = 'Wind'; else if (/fertilizer/.test(ind)) pick['Industry Type'] = 'Fertilizers & Chemical';
   const l = { id: newId(), entity: CRM.ENTITIES.includes(entity) ? entity : 'Tritorc' };
   CRM.FIELDS.forEach(x => { l[x.k] = x.t === 'b' ? false : ''; });
+  Object.assign(l, pick);
   Object.assign(l, { Date: date, Name: name, Designation: title, 'Contact No': phone, Email: email, 'Company Name': company || name || 'Meta lead', Country: country, Location: city, Requirement: extra, Source: META_SOURCE, 'Source Medium': plat, 'Ad Campaign ID': r.campaign || '', Disposition: 'Feedback Pending' });
   l._meta = { id: String(r.id || ''), form: r.form || '', campaign: r.campaign || '', ad: r.ad || '', platform: plat };
   return l;
@@ -542,6 +556,8 @@ function addMetaLeads(u, rows, entity) {
       fill('Company Name', l['Company Name'], x => x === old.Name || x === 'Meta lead' || CRM.nzs(x) === CRM.nzs(old.Name));
       fill('Email', l.Email); fill('Contact No', l['Contact No']); fill('Country', l.Country); fill('Designation', l.Designation); fill('Source Medium', l['Source Medium']); fill('Ad Campaign ID', l['Ad Campaign ID']);
       fill('Requirement', l.Requirement, x => /^Meta form:|^no phone or email/.test(x));
+      const mine = /\(Meta Ads\)$/.test(old._by || ''); // nobody has edited this lead since the import
+      ['Product/Service', 'Main Category', 'Product Category', 'Product Name', 'Industry Type'].forEach(k => fill(k, l[k], k === 'Product/Service' ? (x => mine && x === 'Product Sale' && l[k] !== x) : k === 'Product Category' ? (x => mine && l['Product/Service'] === 'Service' && x === 'Torque Wrenches' && l[k] === 'Torqueing') : null));
       if (l._meta.id && old._meta.id !== l._meta.id && /^f:/.test(old._meta.id || 'f:')) { old._meta = Object.assign({}, old._meta, l._meta); n++; } else if (l._meta.campaign && !old._meta.campaign) { old._meta = Object.assign({}, old._meta, l._meta, { id: old._meta.id }); n++; }
       if (n) { tidy(old); old._by = by; old._at = new Date().toISOString(); old._rev = ++rev; res.updated++; } else res.skipped++;
       if (l._meta.id) have.add(l._meta.id); continue;
