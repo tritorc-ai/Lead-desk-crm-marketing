@@ -39,17 +39,23 @@
   const chip = (t, cls) => `<span class="lb-chip ${cls || ''}">${esc(t)}</span>`;
   function teamChips(it) {
     const s = new Set(it.c), out = [];
-    teamsOf().forEach(t => { const cs = colsOfTeam(t), n = cs.filter(c => s.has(c.id)).length; if (n) out.push(chip(t.replace(/ Team$/, '') + ' ' + n + '/' + cs.length, n === cs.length ? 'full' : '')); });
+    teamsOf().forEach(t => { const cs = colsOfTeam(t), n = cs.filter(c => s.has(c.id)).length; if (n) out.push(`<button type="button" class="lb-chip tm ${n === cs.length ? 'full' : ''}" data-tp="${esc(it.id)}" data-tt="${esc(t)}" title="Click to see the countries">${esc(t.replace(/ Team$/, ''))} ${n}/${cs.length}</button>`); });
     return out.join('') || '<span class="mut">Not sold anywhere yet</span>';
   }
   function groupByCat(items) { const m = new Map(); items.forEach(i => { if (!m.has(i.cat)) m.set(i.cat, []); m.get(i.cat).push(i); }); return m; }
-  function itemTable(items, only) { // only = set of column ids to show instead of team chips
+  let _amap = null; const appMap = () => _amap || (_amap = new Map(K().apps.map(a => [a.id, a])));
+  const indNames = it => uniq(it.a.map(id => (appMap().get(id) || {}).industry).filter(Boolean));
+  function indCells(it, excl) {
+    const all = indNames(it), ind = excl ? all.filter(x => x !== excl) : all;
+    return `<td class="num">${all.length || '<span class="mut">–</span>'}</td><td class="cv-ind">${ind.length ? ind.map((x, n) => `<div class="ind-i${n > 2 ? ' x' : ''}">${esc(x)}</div>`).join('') + (ind.length > 3 ? `<a href="#" class="ind-more"><span class="m1">+${ind.length - 3} more ▾</span><span class="m2">Show less ▴</span></a>` : '') : '<span class="mut">–</span>'}</td>`;
+  }
+  function itemTable(items, only, excl) { // only = set of column ids to show instead of team chips
     if (!items.length) return '<div class="dk-empty">Nothing matches.</div>';
     const showInd = K().items.some(i => i.a.length);
-    let h = '<div class="tscroll" style="max-height:none"><table class="tbl lbtbl"><thead><tr><th>' + (L.kind === 'p' ? 'Product' : 'Service') + '</th><th>Code</th><th>' + (only ? 'Where (countries)' : 'Teams selling it (countries sold / countries in the team)') + '</th>' + (showInd ? '<th class="num">Industries</th>' : '') + '</tr></thead><tbody>';
+    let h = '<div class="tscroll" style="max-height:none"><table class="tbl lbtbl"><thead><tr><th>' + (L.kind === 'p' ? 'Product' : 'Service') + '</th><th>Code</th><th>' + (only ? 'Where (countries)' : 'Teams selling it (countries sold / countries in the team)') + '</th>' + (showInd ? '<th class="num">No. of industries</th><th>' + (excl ? 'Also sold in (other industries)' : 'Industries') + '</th>' : '') + '</tr></thead><tbody>';
     for (const [cat, list] of groupByCat(items)) {
-      h += `<tr class="lbcat"><td colspan="5">${esc(cat || 'Other')} <span class="mut">${list.length}</span></td></tr>`;
-      list.forEach(it => { h += `<tr data-id="${esc(it.id)}"><td><a href="#" class="nm" data-open>${esc(it.name)}</a></td><td>${esc(it.sku || '')}</td><td>${only ? soldCols(it).filter(c => only.has(c.id)).map(c => chip(c.name)).join('') : teamChips(it)}</td>${showInd ? '<td class="num">' + (it.a.length ? esc(uniq(it.a.map(id => (K().apps.find(a => a.id === id) || {}).industry).filter(Boolean)).length) : '<span class="mut">–</span>') + '</td>' : ''}</tr>`; });
+      h += `<tr class="lbcat"><td colspan="6">${esc(cat || 'Other')} <span class="mut">${list.length}</span></td></tr>`;
+      list.forEach(it => { h += `<tr data-id="${esc(it.id)}"><td><a href="#" class="nm" data-open>${esc(it.name)}</a></td><td>${esc(it.sku || '')}</td><td>${only ? soldCols(it).filter(c => only.has(c.id)).map(c => chip(c.name)).join('') : teamChips(it)}</td>${showInd ? indCells(it, excl) : ''}</tr>`; });
     }
     return h + '</tbody></table></div>';
   }
@@ -72,7 +78,7 @@
           teams.forEach(t => {
             const i = allTeams.indexOf(t), cs = colsOfTeam(t), n = cs.filter(c => s.has(c.id)).length, pc = cs.length ? Math.round(n * 100 / cs.length) : 0;
             const tip = JSON.stringify({ k: 'team', t: t.replace(/ Team$/, ''), col: TC[i % TC.length], n, len: cs.length, pc, sold: cs.filter(c => s.has(c.id)).map(c => c.name), not: cs.filter(c => !s.has(c.id)).map(c => c.name) });
-            h += it.c.length ? `<td class="cv-hv" data-tip="${esc(tip)}"><div class="cv-cell"><div class="cv-n">${n} / ${cs.length}</div><div class="cv-bar"><i style="width:${pc}%;background:${TC[i % TC.length]}"></i></div><div class="cv-p">${pc}%</div></div></td>` : '<td class="cv-ns">⊘ Not Sold</td>';
+            h += it.c.length ? `<td class="cv-hv" data-tip="${esc(tip)}" data-tp="${esc(it.id)}" data-tt="${esc(t)}"><div class="cv-cell"><div class="cv-n">${n} / ${cs.length}</div><div class="cv-bar"><i style="width:${pc}%;background:${TC[i % TC.length]}"></i></div><div class="cv-p">${pc}%</div></div></td>` : '<td class="cv-ns">⊘ Not Sold</td>';
           });
           h += `<td class="cv-hv" data-tip="${esc(JSON.stringify({ k: 'cov', hit, total: teams.length, by: teams.filter(t => colsOfTeam(t).some(c => s.has(c.id))).map(t => t.replace(/ Team$/, '')), no: teams.filter(t => !colsOfTeam(t).some(c => s.has(c.id))).map(t => t.replace(/ Team$/, '')) }))}"><span class="cv-pill ${hit ? '' : 'zero'}">${hit} / ${teams.length} teams</span></td>`;
           if (showInd) { let ind = indOf(it); if (L.inds.size) ind = ind.filter(x => L.inds.has(x)); h += `<td class="cv-ind">${ind.length ? ind.map((x, n) => `<div class="ind-i${n > 2 ? ' x' : ''}">${esc(x)}</div>`).join('') + (ind.length > 3 ? `<a href="#" class="ind-more"><span class="m1">+${ind.length - 3} more ▾</span><span class="m2">Show less ▴</span></a>` : '') : '<span class="mut">–</span>'}</td>`; }
@@ -105,8 +111,8 @@
     const inds = indsOf(); if (!L.ind || !inds.includes(L.ind)) L.ind = inds[0] || '';
     const apps = K().apps.filter(a => a.industry === L.ind), ids = new Set(apps.map(a => a.id)), list = K().items.filter(i => i.a.some(a => ids.has(a)) && matches(i));
     return `<div class="lb-teams">${inds.map(t => `<button type="button" class="chip ${t === L.ind ? 'on' : ''}" data-ind="${esc(t)}">${esc(t)}</button>`).join('')}</div>
-      <div class="lb-ctry"><span class="mut">Where ${esc(L.ind)} uses it:</span> ${apps.filter(a => !/^General \(/.test(a.name)).map(a => chip(a.name)).join('') || '<span class="mut">no application listed</span>'}</div>
-      <p class="mut">${list.length} ${kw(L.kind)}${list.length === 1 ? '' : 's'} linked to ${esc(L.ind)}.${list.length ? '' : ' The sheet has none ticked for this industry yet' + (isAdmin() ? ' - open a ' + kw(L.kind) + ' and tick the applications.' : '.')}</p>` + (list.length ? itemTable(list) : '');
+      <div class="lb-ctry">${apps.filter(a => !/^General \(/.test(a.name)).length ? `<button type="button" class="g" data-apps="1">☰ View all ${apps.filter(a => !/^General \(/.test(a.name)).length} applications of ${esc(L.ind)}</button>` : '<span class="mut">No application listed for ' + esc(L.ind) + '</span>'}</div>
+      <p class="mut">${list.length} ${kw(L.kind)}${list.length === 1 ? '' : 's'} linked to ${esc(L.ind)}.${list.length ? '' : ' The sheet has none ticked for this industry yet' + (isAdmin() ? ' - open a ' + kw(L.kind) + ' and tick the applications.' : '.')}</p>` + (list.length ? itemTable(list, null, L.ind) : '');
   }
   function viewErp() {
     const src = L.kind === 'p' ? L.lib.erp.products : L.lib.erp.services, m = new Map();
@@ -114,6 +120,23 @@
     let h = '<p class="mut">The standard names used in the ERP (main category › ' + (L.kind === 'p' ? 'product category › product name' : 'service category') + ').</p><div class="lb-erp">';
     for (const [main, g] of m) { h += `<div class="panel"><h3>${esc(main)}</h3>`; for (const [cat, names] of g) h += (L.kind === 'p' ? `<b>${esc(cat)}</b>` : '') + `<div>${names.map(n => chip(n)).join('')}</div>`; h += '</div>'; }
     return h + '</div>';
+  }
+
+  // pop-ups: a team's countries for one item, and the applications of an industry
+  function pop(title, sub, body) {
+    let d = $('lbPop'); if (!d) { d = document.createElement('dialog'); d.id = 'lbPop'; d.className = 'lb-dlg lb-pop'; document.body.appendChild(d); d.addEventListener('click', e => { if (e.target === d) d.close(); }); }
+    d.innerHTML = `<div class="pp-h"><div><h3>${esc(title)}</h3>${sub ? '<p>' + esc(sub) + '</p>' : ''}</div><button type="button" class="g" data-x aria-label="Close">✕</button></div><div class="pp-b">${body}</div>`;
+    d.querySelector('[data-x]').onclick = () => d.close(); const t = $('lbTip'); if (t) t.style.display = 'none'; d.showModal(); return d;
+  }
+  function openTeamPop(id, team) {
+    const it = K().items.find(x => x.id === id); if (!it) return; const s = new Set(it.c), cs = colsOfTeam(team), sold = cs.filter(c => s.has(c.id)), not = cs.filter(c => !s.has(c.id));
+    const list = (a, cls, ic) => a.length ? `<ul class="pp-l ${cls}">${a.map(c => `<li><span>${ic}</span>${esc(c.name)}</li>`).join('')}</ul>` : '<p class="mut">None</p>';
+    pop(team + ' - countries', it.name + (it.sku ? ' (' + it.sku + ')' : ''), `<div class="pp-sum"><b>${sold.length}</b> of ${cs.length} countries <span class="mut">(${cs.length ? Math.round(sold.length * 100 / cs.length) : 0}%)</span></div><div class="pp-sec ok"><h4>Sold in (${sold.length})</h4>${list(sold, 'ok', '✓')}</div><div class="pp-sec no"><h4>Not sold in (${not.length})</h4>${list(not, 'no', '✕')}</div>`);
+  }
+  function openAppsPop() {
+    const apps = K().apps.filter(a => a.industry === L.ind && !/^General \(/.test(a.name));
+    const d = pop(L.ind, apps.length + ' applications', `<input type="search" class="pp-q" placeholder="Search these applications…"><ol class="pp-l apps">${apps.map(a => `<li data-t="${esc(lc(a.name))}">${esc(a.name)}${a.v ? '<small>' + esc(a.v) + '</small>' : ''}</li>`).join('')}</ol><p class="mut pp-none" hidden>Nothing matches.</p>`);
+    const q = d.querySelector('.pp-q'), li = [...d.querySelectorAll('.apps li')]; q.oninput = () => { const t = lc(q.value).trim(); let n = 0; li.forEach(x => { const ok = !t || x.dataset.t.includes(t); x.hidden = !ok; if (ok) n++; }); d.querySelector('.pp-none').hidden = n > 0; }; q.focus();
   }
 
   // hover card (a floating box, so the table never clips it)
@@ -148,7 +171,7 @@
     return `<div class="lb-fchips"><span class="mut"><b>${K().items.filter(matches).length}</b> of ${K().items.length} ${kw(L.kind)}s match:</span>${L.q.trim() ? c('q', '“' + L.q.trim() + '”', 'fq') : ''}${t.map(v => c('teams', v, 'ft')).join('')}${i.map(v => c('inds', v, 'fi')).join('')}${L.cat ? c('cat', L.cat, 'fc') : ''}<a href="#" data-clrall>Clear all</a></div>`;
   }
   function draw() {
-    _ids = null; _am = null; if (L.mpage && isAdmin()) return mgDraw(); L.mpage = false;
+    _ids = null; _am = null; _amap = null; if (L.mpage && isAdmin()) return mgDraw(); L.mpage = false;
     const box = $('lib'), lib = L.lib, k = K(), adm = isAdmin();
     const views = [['item', 'What sells where'], ['team', 'By team'], ['country', 'By country'], ['industry', 'By industry'], ['erp', 'ERP names']];
     const body = { item: viewItem, team: viewTeam, country: viewCountry, industry: viewIndustry, erp: viewErp }[L.view]();
@@ -183,6 +206,8 @@
     const mg = box.querySelector('#lbManage'); if (mg) mg.onclick = () => openManage();
     const bd = box.querySelector('#lbBody');
     bd.onclick = e => {
+      const tpc = e.target.closest('[data-tp]'); if (tpc) { e.preventDefault(); return openTeamPop(tpc.dataset.tp, tpc.dataset.tt); }
+      if (e.target.closest('[data-apps]')) { e.preventDefault(); return openAppsPop(); }
       const im = e.target.closest('.ind-more'); if (im) { e.preventDefault(); im.closest('td').classList.toggle('open'); return; }
       const ch = e.target.closest('[data-cat]'); if (ch && !e.target.closest('[data-open]')) { const c = ch.dataset.cat; L.shut.has(c) ? L.shut.delete(c) : L.shut.add(c); return draw(); }
       const t = e.target.closest('[data-team]'); if (t) { L.team = t.dataset.team; L.country = ''; return draw(); }

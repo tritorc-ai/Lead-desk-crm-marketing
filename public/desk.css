@@ -718,3 +718,16 @@ dialog.lbdlg .lbav,dialog.lbdlg .lbav img,dialog.lbdlg .lbav>span{width:84px;hei
 /* Library: Manage as its own page */
 .mg-page{background:#fff;border:1px solid #e2e8f0;border-radius:18px;box-shadow:0 2px 10px #0f172a0d;overflow:hidden}.mg-page .mg-top{padding:18px 24px 12px;border-bottom:0}.mg-page .mg-main{min-height:60vh;overflow:visible}.mg-page .mg-top h2{font-size:22px}
 .mg-page .mg-app button.g{padding:5px 14px;font-size:12px}.mg-page .mg-app b{font-weight:600}
+
+/* Library: pop-ups, clickable team chips, industry names */
+.lb-chip.tm{cursor:pointer;border:0;font:inherit;font-size:12px}.lb-chip.tm:hover{background:#c7d2fe;color:#1e1b4b}
+.lbtbl td.cv-ind{min-width:230px;vertical-align:middle;padding:8px 12px}.lbtbl td.num{text-align:center}
+.lb-pop{width:min(560px,94vw);max-height:86vh;overflow:hidden}.lb-pop[open]{display:flex;flex-direction:column}
+.pp-h{display:flex;align-items:flex-start;gap:12px;padding:18px 22px 12px;border-bottom:1px solid #e2e8f0}.pp-h h3{margin:0;font-size:18px}.pp-h p{margin:3px 0 0;color:#64748b;font-size:13px}.pp-h button{margin-left:auto;padding:4px 11px}
+.pp-b{padding:16px 22px 22px;overflow:auto}.pp-sum{font-size:14px;margin-bottom:10px}.pp-sum b{font-size:22px;color:#4338ca}
+.pp-sec{margin-top:14px}.pp-sec h4{margin:0 0 8px;font-size:12px;text-transform:uppercase;letter-spacing:.05em}.pp-sec.ok h4{color:#15803d}.pp-sec.no h4{color:#b91c1c}
+.pp-l{list-style:none;margin:0;padding:0;columns:2;column-gap:20px}.pp-l li{break-inside:avoid;padding:6px 10px;border-radius:8px;font-size:13.5px;display:flex;gap:8px;align-items:baseline}.pp-l.ok li{background:#f0fdf4;margin-bottom:5px}.pp-l.ok li span{color:#16a34a;font-weight:700}.pp-l.no li{background:#f8fafc;color:#64748b;margin-bottom:5px}.pp-l.no li span{color:#dc2626;font-weight:700}
+.pp-l.apps{columns:1;counter-reset:a}.pp-l.apps li{counter-increment:a;border-bottom:1px solid #f1f5f9;border-radius:0;flex-wrap:wrap;justify-content:space-between}.pp-l.apps li::before{content:counter(a);color:#94a3b8;font-size:12px;min-width:26px}.pp-l.apps li{display:grid;grid-template-columns:30px 1fr auto}.pp-l.apps li small{color:#64748b;font-size:11px;background:#f1f5f9;border-radius:6px;padding:1px 8px;align-self:center}
+.pp-q{width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:10px;padding:9px 12px;font-size:14px;margin-bottom:10px}.pp-l li[hidden]{display:none}
+@media(max-width:520px){.pp-l{columns:1}}
+.lbtbl td:nth-child(3){min-width:320px}
