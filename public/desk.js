@@ -263,6 +263,7 @@ function metaClick(e) {
       '<li>Click <b>Download</b> next to a form, choose <b>Download by date range</b>, then <b>CSV</b>. Do this for each form that has leads.</li>' +
       '<li>Optional: in <b>Leads Centre</b>, click <b>Download</b> for the full list of names and phones.</li>' +
       '<li>Come back here, click <b>Import Meta file</b> and pick the file. Add them one at a time.</li></ol>' +
+      '<div class="mh-files"><b>Files to import</b><ul><li><code>leads.csv</code> <span class="mut">from Leads Centre (optional)</span></li><li><code>HTW_Leads_…csv</code></li><li><code>Tritorc STD Lead Format-WE-Country_Leads_…csv</code></li><li><code>Tritorc STD Lead Format-WE_Leads_…csv</code> <span class="mut">if it has leads</span></li><li><code>Tritorc STD Lead Format_Leads_…csv</code> <span class="mut">if it has leads</span></li><li><code>Bolt Tensioners Lead Form_Leads_…csv</code> <span class="mut">if it has leads</span></li></ul><span class="mut">The dates in the name change each time. Skip a form that has 0 leads.</span></div>' +
       '<p class="mut">Safe to repeat: leads already here are skipped and only get missing details filled in. Nothing you typed is changed. Meta keeps lead details for 90 days only.</p></div>';
   });
   if (b.hasAttribute('data-metasync')) { b.disabled = true; b.textContent = 'Syncing…'; return metaDone(api('/api/meta/sync', 'POST', {}).finally(() => deskSrc())); }
