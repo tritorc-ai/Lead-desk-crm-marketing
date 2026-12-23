@@ -78,9 +78,9 @@
           teams.forEach(t => {
             const i = allTeams.indexOf(t), cs = colsOfTeam(t), n = cs.filter(c => s.has(c.id)).length, pc = cs.length ? Math.round(n * 100 / cs.length) : 0;
             const tip = JSON.stringify({ k: 'team', t: t.replace(/ Team$/, ''), col: TC[i % TC.length], n, len: cs.length, pc, sold: cs.filter(c => s.has(c.id)).map(c => c.name), not: cs.filter(c => !s.has(c.id)).map(c => c.name) });
-            h += it.c.length ? `<td class="cv-hv" data-tip="${esc(tip)}" data-tp="${esc(it.id)}" data-tt="${esc(t)}"><div class="cv-cell"><div class="cv-n">${n} / ${cs.length}</div><div class="cv-bar"><i style="width:${pc}%;background:${TC[i % TC.length]}"></i></div><div class="cv-p">${pc}%</div></div></td>` : '<td class="cv-ns">⊘ Not Sold</td>';
+            h += it.c.length ? `<td class="cv-hv" data-lbtip="${esc(tip)}" data-tp="${esc(it.id)}" data-tt="${esc(t)}"><div class="cv-cell"><div class="cv-n">${n} / ${cs.length}</div><div class="cv-bar"><i style="width:${pc}%;background:${TC[i % TC.length]}"></i></div><div class="cv-p">${pc}%</div></div></td>` : '<td class="cv-ns">⊘ Not Sold</td>';
           });
-          h += `<td class="cv-hv" data-tip="${esc(JSON.stringify({ k: 'cov', hit, total: teams.length, by: teams.filter(t => colsOfTeam(t).some(c => s.has(c.id))).map(t => t.replace(/ Team$/, '')), no: teams.filter(t => !colsOfTeam(t).some(c => s.has(c.id))).map(t => t.replace(/ Team$/, '')) }))}"><span class="cv-pill ${hit ? '' : 'zero'}">${hit} / ${teams.length} teams</span></td>`;
+          h += `<td class="cv-hv" data-lbtip="${esc(JSON.stringify({ k: 'cov', hit, total: teams.length, by: teams.filter(t => colsOfTeam(t).some(c => s.has(c.id))).map(t => t.replace(/ Team$/, '')), no: teams.filter(t => !colsOfTeam(t).some(c => s.has(c.id))).map(t => t.replace(/ Team$/, '')) }))}"><span class="cv-pill ${hit ? '' : 'zero'}">${hit} / ${teams.length} teams</span></td>`;
           if (showInd) { let ind = indOf(it); if (L.inds.size) ind = ind.filter(x => L.inds.has(x)); h += `<td class="cv-ind">${ind.length ? ind.map((x, n) => `<div class="ind-i${n > 2 ? ' x' : ''}">${esc(x)}</div>`).join('') + (ind.length > 3 ? `<a href="#" class="ind-more"><span class="m1">+${ind.length - 3} more ▾</span><span class="m2">Show less ▴</span></a>` : '') : '<span class="mut">–</span>'}</td>`; }
           h += '</tr>';
         });
@@ -149,8 +149,8 @@
     let tp = null;
     const hide = () => { if (tp) tp.style.display = 'none'; };
     document.addEventListener('mouseover', e => {
-      const c = e.target.closest && e.target.closest('#lib [data-tip]'); if (!c) return hide();
-      let d; try { d = JSON.parse(c.dataset.tip); } catch (x) { return; }
+      const c = e.target.closest && e.target.closest('#lib [data-lbtip]'); if (!c) return hide();
+      let d; try { d = JSON.parse(c.dataset.lbtip); } catch (x) { return; }
       if (!tp) { tp = document.createElement('div'); tp.id = 'lbTip'; document.body.appendChild(tp); }
       tp.innerHTML = tipHTML(d); tp.style.display = 'block';
       const r = c.getBoundingClientRect(), w = tp.offsetWidth, h = tp.offsetHeight;

@@ -7,7 +7,7 @@
   'use strict';
   const STOP = new Set(('the a an is are was of in for to and or what which who whom where when how many much does do did can we our us it that this these those sold sell sells selling by from at on with me tell show list give all any please about ' +
     'team teams region regions country countries market markets product products service services item items sale sales available cover covers covered offer offers offering there their its has have not no only also each every mix range portfolio ' +
-    'industry industries application applications sector sectors category categories categorie kind kinds type types use uses used anywhere everywhere somewhere anyone anything yet still currently doesnt dont doesn don isnt arent').split(' '));
+    'most least fewest top highest lowest biggest largest best popular common widely maximum minimum industry industries application applications sector sectors category categories categorie kind kinds type types use uses used anywhere everywhere somewhere anyone anything yet still currently doesnt dont doesn don isnt arent').split(' '));
   const ALIAS = [['united arab emirates', 'uae'], ['emirates', 'uae'], ['saudi arabia', 'ksa'], ['saudi', 'ksa'], ['united states', 'usa'], ['america', 'usa'], ['philippines', 'phillippines'], ['u s a', 'usa'], ['u a e', 'uae']];
   const lc = s => String(s == null ? '' : s).toLowerCase();
   const norm = s => ' ' + lc(s).replace(/&amp;/g, ' and ').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
@@ -67,7 +67,7 @@
   }
 
   // ---- spelling help: a word that is not known is matched to the closest word the Library (or the question words below) knows
-  const INTENT = 'what which where who how many much sell sells sold selling team teams region regions country countries market markets product products service services industry industries application applications not anywhere everywhere cover covers show list tell give does doesnt dont have has middle east north south west europe asia africa america'.split(' ');
+  const INTENT = 'most least fewest top highest lowest biggest largest best popular widely what which where who how many much sell sells sold selling team teams region regions country countries market markets product products service services industry industries application applications not anywhere everywhere cover covers show list tell give does doesnt dont have has middle east north south west europe asia africa america'.split(' ');
   function dist(a, b, lim) {
     if (Math.abs(a.length - b.length) > lim) return lim + 1;
     let prev = Array.from({ length: b.length + 1 }, (_, j) => j);
@@ -116,6 +116,47 @@
     ALL = false; return txt;
   }
   const whereWords = P => (P.teams.length ? 'by the ' + join(P.teams.map(short)) + ' team' : '') + (P.teams.length && P.countries.length ? ' in ' : '') + (!P.teams.length && P.countries.length ? 'in ' : '') + (P.countries.length ? join(P.countries) : '');
+  // open questions: "which product is sold by the most teams", "which team sells the most products", "which country has the most products" ...
+  function ranking(D, ql, P) {
+    const top = /\b(most|top|highest|largest|biggest|best|maximum|widest|widely|popular|common)\b/.test(ql), low = /\b(least|fewest|lowest|smallest|minimum|rarest|narrow)\b/.test(ql);
+    if (!top && !low) return null;
+    const dir = low ? 1 : -1, word = low ? 'fewest' : 'most', N = 10;
+    const teams = teamsOf(D), what = /\b(which|what|who)\b/.test(ql);
+    const sold = i => soldCols(D, i), nTeams = i => teams.filter(t => colsOf(D, t).some(c => i.c.includes(c.id))).length;
+    const rows = (title, list, fmt) => { // list: [name, count, extra]
+      const out = [title]; const best = list[0]; if (!best) return 'There is nothing to rank yet.';
+      list.slice(0, N).forEach(r => { out.push('- **' + r[0] + '**'); out.push('  - ' + fmt(r)); });
+      if (list.length > N) out.push('…' + (list.length - N) + ' more not shown.'); return out.join('\n');
+    };
+    const sortBy = (arr, fn, second) => arr.sort((x, y) => dir * (fn(x) - fn(y)) || (second ? -(second(x) - second(y)) : 0));
+    if (/industr|sector|applic/.test(ql)) {
+      const inds = uniq(D.apps.map(a => a.industry)).map(n => { const ids = new Set(D.apps.filter(a => a.industry === n).map(a => a.id)); return [n, D.items.filter(i => i.a.some(x => ids.has(x))).length, D.apps.filter(a => a.industry === n && !/^General \(/.test(a.name)).length]; });
+      const l = sortBy(low ? inds.filter(r => r[1] > 0) : inds, r => r[1], r => r[2]);
+      return rows('Industries with the ' + word + ' ' + D.label + 's linked:', l, r => plural(r[1], D.label) + ' · ' + plural(r[2], 'application'));
+    }
+    if (/categor/.test(ql)) {
+      const cats = [...byCat(D.items)].map(([c, l]) => [c, l.length, l.filter(i => i.c.length).length]);
+      return rows('Categories with the ' + word + ' ' + D.label + 's:', sortBy(cats, r => r[1]), r => plural(r[1], D.label) + ' · ' + r[2] + ' sold by at least one team');
+    }
+    if (what && /\b(which|what) (is |are )?(the )?(team|teams)\b|\bteam (sells|covers|has)\b/.test(ql)) {
+      const countries = /countr|region|market|cover/.test(ql) && !/product|service|sell/.test(ql);
+      const l = teams.map(t => [t, countries ? colsOf(D, t).length : D.items.filter(i => colsOf(D, t).some(c => i.c.includes(c.id))).length, colsOf(D, t).length]);
+      return rows('Teams by ' + (countries ? 'countries covered' : D.label + 's sold') + ' (' + word + ' first):', sortBy(l, r => r[1]), r => countries ? plural(r[1], 'country') : plural(r[1], D.label) + ' sold · covers ' + plural(r[2], 'country'));
+    }
+    if (what && /\b(which|what) (is |are )?(the )?(country|countries|market|markets|region)\b/.test(ql)) {
+      const l = D.cols.map(c => [c.name === short(c.team) ? c.name : c.name + ' (' + short(c.team) + ')', D.items.filter(i => i.c.includes(c.id)).length]);
+      return rows('Countries with the ' + word + ' ' + D.label + 's sold:', sortBy(low ? l.filter(r => r[1] > 0) : l, r => r[1]), r => plural(r[1], D.label) + ' sold');
+    }
+    // default: the products / services themselves - by number of teams (or countries when you ask about countries)
+    const byCountries = /countr|market|region/.test(ql) && !/\bteams?\b/.test(ql);
+    const l = D.items.map(i => [display(i), byCountries ? sold(i).length : nTeams(i), byCountries ? nTeams(i) : sold(i).length, i]);
+    const base = low ? l.filter(r => r[1] > 0) : l;
+    const sorted = sortBy(base, r => r[1], r => r[2]);
+    if (!sorted.length) return 'Nothing is sold yet.';
+    const topv = sorted[0][1], tie = sorted.filter(r => r[1] === topv).length;
+    const head = (low ? 'Sold by the fewest ' : 'Sold by the most ') + (byCountries ? 'countries' : 'teams') + ' - ' + (byCountries ? plural(topv, 'country') : topv + ' of ' + teams.length + ' teams') + (tie > 1 ? ' (' + tie + ' ' + D.label + 's share this)' : '') + ':';
+    return rows(head, sorted, r => (byCountries ? plural(r[1], 'country') + ' · ' + plural(r[2], 'team') : plural(r[1], 'team') + ' · ' + plural(r[2], 'country')) + ' · ' + r[3].cat) + (low ? '\n(Only ' + D.label + 's that at least one team sells are counted.)' : '');
+  }
   function answerRaw(lib, kindHint, question) {
     const q = String(question || '').trim(); if (!q) return 'Type a question, for example: "Which team sells torque wrenches in Nigeria?"';
     const ql = lc(q);
@@ -133,6 +174,7 @@
     let items = match(D, P.rest);
     if (items && !items.length && (P.teams.length || P.countries.length)) items = null; // an unknown word should not block a team / country answer
     const out = [];
+    const ranked = ranking(D, ql, P); if (ranked) return ranked;
 
     // industries
     if (P.inds.length && !P.rest.length && !P.teams.length && !P.countries.length) {
