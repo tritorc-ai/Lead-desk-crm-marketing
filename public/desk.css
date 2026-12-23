@@ -734,3 +734,14 @@ dialog.lbdlg .lbav,dialog.lbdlg .lbav img,dialog.lbdlg .lbav>span{width:84px;hei
 
 .li-q{width:100%;box-sizing:border-box;border:1px solid #cbd5e1;border-radius:10px;padding:9px 12px;font-size:14px;margin:0 0 10px}.li-q:focus{outline:2px solid #6366f1;border-color:transparent}#liInds details[hidden],#liInds label[hidden]{display:none}
 .ind-gen{margin-top:4px;font-size:11.5px;color:#64748b;font-style:italic}
+
+/* By team / By country / By industry tables: same look as the "What sells where" table (colours, header, rows). Data and columns are unchanged. */
+#lib .tscroll:has(.lbtbl){border:1px solid #dbe5f3;border-radius:14px;background:#fff;overflow:auto;box-shadow:0 1px 3px rgba(15,23,42,.05);margin:14px 0}
+#lib table.tbl.lbtbl{width:100%;border-collapse:collapse;font-size:12.5px;background:#fff}
+#lib table.tbl.lbtbl th{background:#f8fafc;text-align:left;padding:8px 12px;font-size:12.5px;font-weight:700;color:#0f172a;border-bottom:1px solid #e2e8f0;border-left:1px solid #eef2f7;position:static}
+#lib table.tbl.lbtbl th:first-child{border-left:0}
+#lib table.tbl.lbtbl td{padding:6px 12px;border-bottom:1px solid #eef2f7;border-left:1px solid #f1f5f9;vertical-align:middle;background:#fff}
+#lib table.tbl.lbtbl td:first-child{border-left:0}
+#lib table.tbl.lbtbl tbody tr:last-child td{border-bottom:0}
+#lib table.tbl.lbtbl tr.lbcat td{background:#eaf1fc;font-size:14.5px;font-weight:700;color:#1e293b;padding:9px 14px;border-left:0;border-bottom:1px solid #cfdcf0}
+#lib table.tbl.lbtbl tbody tr:not(.lbcat):hover td{background:#f8fafc}
