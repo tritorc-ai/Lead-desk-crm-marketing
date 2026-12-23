@@ -230,11 +230,12 @@ function deskCountries() {
 // Meta Leads: leads that came from Facebook / Instagram lead ads (Source = "Meta Ads Form fill up"), kept one click away at the top of the page.
 const META_V = 'Meta Ads Form fill up'; let META_CFG = null;
 // the "Meta Leads" tab between Leads and Leaderboard: the Leads page with the Source filter set to Meta
-let META_VIEW = false; // true while the Meta Leads tab is open
+let META_VIEW = false; try { META_VIEW = sessionStorage.getItem('crm_metaview') === '1'; } catch (e) {} // true while the Meta Leads tab is open (kept across the page reload after an import)
+const metaView = v => { META_VIEW = v; try { sessionStorage.setItem('crm_metaview', v ? '1' : '0'); } catch (e) {} };
 function metaSplit(l) { return (l.Source === META_V) !== META_VIEW; } // Leads tab hides Meta leads; Meta Leads tab shows only them
 function deskTabClick(t) {
-  if (t === 'meta') { META_VIEW = true; if (S.tab === 'grid') { filtersChanged(); deskMetaTab(); } else showTab('grid'); return true; }
-  if (t === 'grid' && META_VIEW) { META_VIEW = false; if (S.tab === 'grid') { filtersChanged(); deskMetaTab(); return true; } }
+  if (t === 'meta') { metaView(true); if (S.tab === 'grid') { filtersChanged(); deskMetaTab(); } else showTab('grid'); return true; }
+  if (t === 'grid' && META_VIEW) { metaView(false); if (S.tab === 'grid') { filtersChanged(); deskMetaTab(); return true; } }
   return false;
 }
 function deskMetaTab() {
