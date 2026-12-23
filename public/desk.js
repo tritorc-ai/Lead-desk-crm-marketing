@@ -170,7 +170,7 @@ function rowHTML_D(l) {
 <td class="c-val num">${svHTML(l)}</td>
 <td class="c-mail">${mailCellHTML(l)}</td>
 <td class="c-st">${stHTML(l)}</td>
-<td class="c-id">${idHTML(l['Lead No'])}</td><td class="c-id">${idHTML(l['ERP/CRM Ref No'])}</td><td class="c-id">${idHTML(l['Deal No'])}</td><td class="c-id">${idHTML(l['Quotation No'])}</td><td class="c-id">${idHTML(l['Sales Order No'])}</td>${(DK.xcols || []).map(k => { const v = l.extra && l.extra[k]; return `<td class="c-x" title="${esc(v || '')}">${v ? esc(v) : ''}</td>`; }).join('')}</tr>`;
+${['Contact No', 'Email', 'Country', 'Industry Type', 'Product/Service', 'Product Category', 'Product Name', 'Ad Campaign ID'].map(k => `<td class="c-x" title="${esc(l[k] || '')}">${l[k] ? esc(l[k]) : ''}</td>`).join('')}<td class="c-id">${idHTML(l['Lead No'])}</td><td class="c-id">${idHTML(l['ERP/CRM Ref No'])}</td><td class="c-id">${idHTML(l['Deal No'])}</td><td class="c-id">${idHTML(l['Quotation No'])}</td><td class="c-id">${idHTML(l['Sales Order No'])}</td>${(DK.xcols || []).map(k => { const v = l.extra && l.extra[k]; return `<td class="c-x" title="${esc(v || '')}">${v ? esc(v) : ''}</td>`; }).join('')}</tr>`;
 }
 function cardHTML(l) {
   const t = leadText(l);
@@ -195,8 +195,8 @@ const SORTS = {
 // Extra columns: any heading in an imported sheet that has no fixed field is kept on the lead (l.extra) and shown here as its own column.
 function extraCols() { const seen = new Set(), out = []; for (const l of S.L) if (l.extra) for (const k in l.extra) if (!seen.has(k)) { seen.add(k); out.push(k); } return out; }
 function deskRows() {
-  const xk = DK.sort.k.startsWith('x:') ? DK.sort.k.slice(2) : null;
-  const d = currentRows(), f = xk ? (l => { const v = l.extra && l.extra[xk]; return v == null || v === '' ? null : (/^-?\d+(\.\d+)?$/.test(v) ? +v : String(v).toLowerCase()); }) : (SORTS[DK.sort.k] || SORTS.date), dir = DK.sort.d;
+  const fk = DK.sort.k.startsWith('f:') ? DK.sort.k.slice(2) : null, xk = DK.sort.k.startsWith('x:') ? DK.sort.k.slice(2) : null;
+  const d = currentRows(), f = fk ? (l => (l[fk] ? String(l[fk]).toLowerCase() : null)) : xk ? (l => { const v = l.extra && l.extra[xk]; return v == null || v === '' ? null : (/^-?\d+(\.\d+)?$/.test(v) ? +v : String(v).toLowerCase()); }) : (SORTS[DK.sort.k] || SORTS.date), dir = DK.sort.d;
   const key = new Map(d.map(l => [l, f(l)]));
   return d.sort((a, b) => { const x = key.get(a), y = key.get(b); if (x === y) return (a.Date < b.Date ? 1 : -1); if (x === null) return 1; if (y === null) return -1; return (x < y ? -1 : 1) * dir; });
 }
@@ -367,6 +367,7 @@ function deskSyncControls() {
 
 // ------------------------------------------------------------------ list (Table / Cards)
 const TH = [['', ''], ['lead', 'Lead', 'c-lead'], ['sp', 'Salesperson'], ['grade', 'Grade · rating'], ['prob', 'Conversion %', 'num'], ['date', 'Enquiry'], ['lq', 'Lead → quote', 'num'], ['qv', 'Quote value', 'num'], ['sv', 'Sale value', 'num'], ['mail', 'E-mail'], ['status', 'Status'],
+  ['f:Contact No', 'Phone', 'c-x'], ['f:Email', 'Email address', 'c-x'], ['f:Country', 'Country', 'c-x'], ['f:Industry Type', 'Industry', 'c-x'], ['f:Product/Service', 'Product / service', 'c-x'], ['f:Product Category', 'Product category', 'c-x'], ['f:Product Name', 'Product', 'c-x'], ['f:Ad Campaign ID', 'Ad campaign', 'c-x'],
   ['no', 'CRM lead no.', 'c-id'], ['ref', 'ERP / CRM ref', 'c-id'], ['deal', 'Deal no.', 'c-id'], ['qno', 'Quotation no.', 'c-id'], ['so', 'Sales order no.', 'c-id']];
 const ASC = ['lead', 'sp', 'status', 'no', 'ref', 'deal', 'qno', 'so'];
 function drawList(keep) {

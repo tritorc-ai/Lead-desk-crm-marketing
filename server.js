@@ -539,6 +539,12 @@ function metaLead(r, entity) {
   CRM.FIELDS.forEach(x => { l[x.k] = x.t === 'b' ? false : ''; });
   Object.assign(l, pick);
   Object.assign(l, { Date: date, Name: name, Designation: title, 'Contact No': phone, Email: email, 'Company Name': company || name || 'Meta lead', Country: country, Location: city, Requirement: extra, Source: META_SOURCE, 'Source Medium': plat, 'Ad Campaign ID': r.campaign || '', Disposition: 'Feedback Pending' });
+  const ex = {}, put = (k, v) => { if (v && String(v).trim()) ex[k] = String(v).trim().slice(0, 300); };
+  put('Meta Ad', r.ad); put('Meta Ad Set', r.adset); put('Meta Form', r.form); put('Meta Campaign', r.campaign); if (r.id && !/^f:/.test(r.id)) put('Meta Lead ID', r.id);
+  put('Meta Stage', r.stage); if (r.owner && !/^unassigned$/i.test(r.owner)) put('Meta Owner', r.owner);
+  put('Torque Range', ans('whattorquerangedoyouneed')); put('Looking For', ans('whatareyoulookingfor')); put('Product Interest', ans('whichhydraulictorquewrenchareyouinterestedin'));
+  for (const k in ex) ex[k] = ex[k].replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
+  if (Object.keys(ex).length) l.extra = ex;
   l._meta = { id: String(r.id || ''), form: r.form || '', campaign: r.campaign || '', ad: r.ad || '', platform: plat };
   return l;
 }
@@ -556,6 +562,7 @@ function addMetaLeads(u, rows, entity) {
       fill('Company Name', l['Company Name'], x => x === old.Name || x === 'Meta lead' || CRM.nzs(x) === CRM.nzs(old.Name));
       fill('Email', l.Email); fill('Contact No', l['Contact No']); fill('Country', l.Country); fill('Designation', l.Designation); fill('Source Medium', l['Source Medium']); fill('Ad Campaign ID', l['Ad Campaign ID']);
       fill('Requirement', l.Requirement, x => /^Meta form:|^no phone or email/.test(x));
+      if (l.extra) { old.extra = old.extra || {}; for (const k in l.extra) if (!old.extra[k]) { old.extra[k] = l.extra[k]; n++; } }
       const mine = /\(Meta Ads\)$/.test(old._by || ''); // nobody has edited this lead since the import
       ['Product/Service', 'Main Category', 'Product Category', 'Product Name', 'Industry Type'].forEach(k => fill(k, l[k], k === 'Product/Service' ? (x => mine && x === 'Product Sale' && l[k] !== x) : k === 'Product Category' ? (x => mine && l['Product/Service'] === 'Service' && x === 'Torque Wrenches' && l[k] === 'Torqueing') : null));
       if (l._meta.id && old._meta.id !== l._meta.id && /^f:/.test(old._meta.id || 'f:')) { old._meta = Object.assign({}, old._meta, l._meta); n++; } else if (l._meta.campaign && !old._meta.campaign) { old._meta = Object.assign({}, old._meta, l._meta, { id: old._meta.id }); n++; }
@@ -591,7 +598,7 @@ function metaRowsFromFile(buf) { // the file downloaded from Meta (Leads Centre 
     const get = (...ks) => { for (const k of Object.keys(o)) if (ks.includes(nz(k)) && String(o[k]).trim()) return String(o[k]).trim(); return ''; };
     const fields = Object.keys(o).filter(k => !SKIP.has(nz(k))).map(k => [k, String(o[k])]), created = when(get('createdtime', 'created', 'date'));
     const key = [get('name', 'fullname'), fields.map(x => x[1]).join('|'), created].join('~');
-    return { id: get('id', 'leadid') || 'f:' + crypto.createHash('sha1').update(key).digest('hex').slice(0, 16), created, platform: get('platform'), form: get('formname', 'form'), campaign: get('campaignname', 'campaign'), ad: get('adname', 'ad'), stage: get('stage', 'leadstatus'), fields };
+    return { id: get('id', 'leadid') || 'f:' + crypto.createHash('sha1').update(key).digest('hex').slice(0, 16), created, platform: get('platform'), form: get('formname', 'form'), campaign: get('campaignname', 'campaign'), ad: get('adname', 'ad'), adset: get('adsetname'), stage: get('stage', 'leadstatus'), owner: get('owner'), fields };
   });
 }
 async function metaSync(u) {
