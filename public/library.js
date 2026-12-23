@@ -272,9 +272,23 @@
     d.innerHTML = `<div class="dh"><div class="hrow"><h2>${esc(it.name)}</h2></div><div class="meta"><span class="pill">${esc(it.cat)}</span>${it.sku ? `<span class="pill">${esc(it.sku)}</span>` : ''}<span class="pill">${L.kind === 'p' ? 'Product' : 'Service'}</span></div></div>
       <div class="db">${adm ? `<div class="fg"><label>Name<input id="liName" value="${esc(it.name)}"></label><label>Category<input id="liCat" value="${esc(it.cat)}" list="liCats"></label><label>Code / SKU<input id="liSku" value="${esc(it.sku || '')}"></label></div><datalist id="liCats">${uniq(k.items.map(x => x.cat)).map(c => `<option value="${esc(c)}">`).join('')}</datalist>` : ''}
         <h4>Where it is sold, by team and country</h4>${teamsOf().map(teamBlock).join('')}
-        <h4>Industries and applications</h4>${indsOf().map(indBlock).join('')}</div>
+        <h4>Industries and applications</h4><input type="search" id="liIq" class="li-q" placeholder="Search an industry or application…" autocomplete="off"><div id="liInds">${indsOf().map(indBlock).join('')}</div><p class="mut" id="liNone" hidden>No industry or application matches.</p></div>
       <div class="df">${adm ? '<button type="button" id="liSave">Save</button>' : ''}<button type="button" class="g" id="liClose">Close</button><span class="grow"></span>${adm ? '<button type="button" class="d" id="liDel">Delete</button>' : ''}</div>`;
     d.querySelector('#liClose').onclick = () => d.close();
+    (function indSearch() {
+      const q = d.querySelector('#liIq'); if (!q) return; const blocks = [...d.querySelectorAll('#liInds details')];
+      blocks.forEach(b => { b.dataset.was = b.open ? '1' : ''; b.dataset.n = lc(b.querySelector('summary b').textContent); b.querySelectorAll('label.chk').forEach(l => (l.dataset.t = lc(l.textContent))); });
+      q.oninput = () => {
+        const t = lc(q.value).trim().split(/\s+/).filter(Boolean); let shown = 0;
+        blocks.forEach(b => {
+          const labels = [...b.querySelectorAll('label.chk')]; if (!t.length) { b.hidden = false; labels.forEach(l => (l.hidden = false)); b.open = !!b.dataset.was; shown++; return; }
+          const inameHit = t.every(w => b.dataset.n.includes(w)); let n = 0;
+          labels.forEach(l => { const ok = inameHit || t.every(w => (b.dataset.n + ' ' + l.dataset.t).includes(w)); l.hidden = !ok; if (ok) n++; });
+          b.hidden = !n; if (n) { b.open = true; shown++; }
+        });
+        const none = d.querySelector('#liNone'); if (none) none.hidden = shown > 0;
+      };
+    })();
     d.addEventListener('change', function f(e) { if (!d.open) return d.removeEventListener('change', f); const c = e.target; if (c.dataset && c.dataset.c) { const b = c.closest('.lb-tb'), n = b.querySelectorAll('[data-c]:checked').length; b.querySelector('[data-cnt]').textContent = n + '/' + b.querySelectorAll('[data-c]').length; } });
     d.onclick = e => { const a = e.target.closest('[data-all],[data-none]'); if (!a) return; e.preventDefault(); const t = a.dataset.all || a.dataset.none; d.querySelectorAll('[data-c]').forEach(c => { if (c.dataset.team === t) c.checked = !!a.dataset.all; }); d.dispatchEvent(new Event('change')); const b = a.closest('.lb-tb'); b.querySelector('[data-cnt]').textContent = b.querySelectorAll('[data-c]:checked').length + '/' + b.querySelectorAll('[data-c]').length; };
     if (adm) {
