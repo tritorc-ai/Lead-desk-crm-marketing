@@ -2,7 +2,7 @@
    Data comes from /api/library (first filled from the "Who sells What & Where" Excel and the ERP product / service list). */
 (function () {
   'use strict';
-  const L = { lib: null, base: '', kind: 'p', view: 'item', q: '', cat: '', teams: new Set(), inds: new Set(), msOpen: '', mtab: 'items', mpage: false, iq: '', mind: '', mq: '', shut: new Set(), ask: { open: false, msgs: [] }, team: '', country: '', ind: '', manage: false, saving: false };
+  const L = { lib: null, base: '', kind: 'p', view: 'item', q: '', cat: '', teams: new Set(), inds: new Set(), cset: new Set(), msOpen: '', mtab: 'items', mpage: false, iq: '', mind: '', mq: '', shut: new Set(), ask: { open: false, msgs: [] }, team: '', country: '', ind: '', manage: false, saving: false };
   const isAdmin = () => !!(S.user && S.user.role === 'admin');
   const K = () => (L.kind === 'p' ? { cols: L.lib.pcols, apps: L.lib.papps, items: L.lib.products } : { cols: L.lib.scols, apps: L.lib.sapps, items: L.lib.services });
   const uniq = a => [...new Set(a)];
@@ -32,6 +32,7 @@
   const matches = it => {
     if (L.cat && it.cat !== L.cat) return false;
     if (L.teams.size && !K().cols.some(c => L.teams.has(c.team) && it.c.includes(c.id))) return false;
+    if (L.cset.size && !it.c.some(c => L.cset.has(c))) return false;
     if (L.inds.size) { const ids = indIds(); if (!it.a.some(a => ids.has(a))) return false; }
     const toks = lc(L.q).split(/\s+/).filter(Boolean); if (!toks.length) return true;
     const sig = it.name + '|' + it.cat + '|' + (it.sku || '') + '|' + (it.hsn || '') + '|' + it.c.join(',') + '|' + it.a.join(','); let h = _hay.get(it);
@@ -67,7 +68,7 @@
 
   const TC = ['#2563eb', '#16a34a', '#7c3aed', '#ea580c', '#0891b2', '#db2777', '#ca8a04', '#475569'];
   function viewItem() {
-    const items = K().items.filter(matches), allTeams = teamsOf(), teams = L.teams.size ? allTeams.filter(t => L.teams.has(t)) : allTeams, cols = K().cols;
+    const items = K().items.filter(matches), allTeams = teamsOf(), teams = allTeams.filter(t => (!L.teams.size || L.teams.has(t)) && (!L.cset.size || colsOfTeam(t).some(c => L.cset.has(c.id)))), cols = K().cols;
     if (!items.length) return '<div class="dk-empty">Nothing matches.</div>';
     const dot = t => `<span class="cv-dot" style="background:${TC[allTeams.indexOf(t) % TC.length]}"></span>${esc(t.replace(/ Team$/, ''))}`;
     const showInd = items.some(i => i.a.length), indOf = it => uniq(it.a.map(id => (K().apps.find(a => a.id === id) || {}).industry).filter(Boolean));
@@ -108,8 +109,8 @@
       <p class="mut">${list.length} ${kw(L.kind)}${list.length === 1 ? '' : 's'} sold by ${esc(L.team)}${L.country ? ' in ' + esc((cs.find(c => c.id === L.country) || {}).name) : ''}.</p>` + itemTable(list, only);
   }
   function viewCountry() {
-    const cols = K().cols; if (!L.country || !cols.some(c => c.id === L.country)) L.country = (cols[0] || {}).id || '';
-    const c = cols.find(x => x.id === L.country) || {}, list = K().items.filter(i => i.c.includes(L.country) && matches(i));
+    const cols = K().cols; if (L.cset.size && !L.cset.has(L.country)) L.country = (cols.find(c => L.cset.has(c.id)) || {}).id || L.country; if (!L.country || !cols.some(c => c.id === L.country)) L.country = (cols[0] || {}).id || '';
+    const c = cols.find(x => x.id === L.country) || {}, list = K().items.filter(i => i.c.includes(L.country) && matches(i)); // (a country picked here is also ticked in the Countries filter)
     return `<div class="lb-ctry"><label>Country <select id="lbCountry">${teamsOf().map(t => `<optgroup label="${esc(t)}">${colsOfTeam(t).map(x => `<option value="${esc(x.id)}"${x.id === L.country ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</optgroup>`).join('')}</select></label> <span class="mut">${esc(c.name || '')} is handled by <b>${esc(c.team || '')}</b>.</span></div>
       <p class="mut">${list.length} ${kw(L.kind)}${list.length === 1 ? '' : 's'} sold in ${esc(c.name || '')}.</p>` + itemTable(list, new Set([L.country]));
   }
@@ -167,14 +168,14 @@
   })();
 
   // multi-select drop-downs (teams, industries): tick as many as you like; teams and industries combine
-  function msHTML(key, label, opts, set) {
+  function msHTML(key, label, opts, set, lab) {
     const open = L.msOpen === key;
-    return `<div class="ms" data-ms="${key}"><button type="button" class="ms-b${set.size ? ' on' : ''}" data-msb="${key}">${label}${set.size ? ' <b>' + set.size + '</b>' : ''} <span>▾</span></button>${open ? '<div class="ms-p">' + opts.map(o => `<label><input type="checkbox" data-msv="${esc(o)}" data-msk="${key}"${set.has(o) ? ' checked' : ''}>${esc(o.replace(/ Team$/, ''))}</label>`).join('') + '<div class="ms-f"><a href="#" data-msclr="' + key + '">Clear</a><a href="#" data-msdone>Done</a></div></div>' : ''}</div>`;
+    return `<div class="ms" data-ms="${key}"><button type="button" class="ms-b${set.size ? ' on' : ''}" data-msb="${key}">${label}${set.size ? ' <b>' + set.size + '</b>' : ''} <span>▾</span></button>${open ? '<div class="ms-p">' + opts.map(o => `<label><input type="checkbox" data-msv="${esc(o)}" data-msk="${key}"${set.has(o) ? ' checked' : ''}>${esc(lab ? lab(o) : o.replace(/ Team$/, ''))}</label>`).join('') + '<div class="ms-f"><a href="#" data-msclr="' + key + '">Clear</a><a href="#" data-msdone>Done</a></div></div>' : ''}</div>`;
   }
   function chipsHTML() {
-    const t = [...L.teams], i = [...L.inds]; if (!t.length && !i.length && !L.cat && !L.q.trim()) return '';
+    const t = [...L.teams], i = [...L.inds], cc = [...L.cset]; if (!t.length && !i.length && !cc.length && !L.cat && !L.q.trim()) return '';
     const c = (k, v, cls) => `<span class="fchip ${cls}">${esc(String(v).replace(/ Team$/, ''))}<a href="#" data-rm="${k}" data-v="${esc(v)}" title="Remove">×</a></span>`;
-    return `<div class="lb-fchips"><span class="mut"><b>${K().items.filter(matches).length}</b> of ${K().items.length} ${kw(L.kind)}s match:</span>${L.q.trim() ? c('q', '“' + L.q.trim() + '”', 'fq') : ''}${t.map(v => c('teams', v, 'ft')).join('')}${i.map(v => c('inds', v, 'fi')).join('')}${L.cat ? c('cat', L.cat, 'fc') : ''}<a href="#" data-clrall>Clear all</a></div>`;
+    return `<div class="lb-fchips"><span class="mut"><b>${K().items.filter(matches).length}</b> of ${K().items.length} ${kw(L.kind)}s match:</span>${L.q.trim() ? c('q', '“' + L.q.trim() + '”', 'fq') : ''}${t.map(v => c('teams', v, 'ft')).join('')}${i.map(v => c('inds', v, 'fi')).join('')}${cc.map(v => c('cset', (K().cols.find(x => x.id === v) || {}).name || v, 'ft').replace('data-v="' + esc((K().cols.find(x => x.id === v) || {}).name || v) + '"', 'data-v="' + esc(v) + '"')).join('')}${L.cat ? c('cat', L.cat, 'fc') : ''}<a href="#" data-clrall>Clear all</a></div>`;
   }
   function draw() {
     _ids = null; _am = null; _amap = null; if (L.mpage && isAdmin()) return mgDraw(); L.mpage = false;
@@ -185,7 +186,7 @@
     box.innerHTML = `<div class="lb-head"><div class="lb-title"><div><h2>${L.kind === 'p' ? 'Product' : 'Service'} Sales Coverage</h2><p class="mut" style="margin:0">Overview of which ${kw(L.kind)}s are sold across teams and regions. ${adm ? 'You are an admin: you can change the mix.' : 'Only an admin can change it.'}${lib.updated ? ' Last changed ' + esc(new Date(lib.updated).toLocaleDateString()) + ' by ' + esc(lib.updatedBy || '?') + '.' : ''}</p></div></div>
       <div class="lb-act"><span class="lb-badge">${k.items.length} ${L.kind === 'p' ? 'Products' : 'Services'}</span><button type="button" id="lbAskBtn" class="${L.ask.open ? '' : 'g'}">✦ Ask the Library</button>${adm ? `<button type="button" id="lbManage" class="g">⚙ Manage the Library</button>` : ''}</div></div>
       <div class="lb-top"><div class="lb-kpis"><div class="lb-kpi"><span class="ki b">▣</span><div><span>${L.kind === 'p' ? 'Products' : 'Services'}</span><b>${k.items.length}</b></div></div><div class="lb-kpi"><span class="ki g">👥</span><div><span>Teams</span><b>${teamsOf().length}</b></div></div><div class="lb-kpi"><span class="ki r">⊘</span><div><span>Not Sold</span><b>${notSold}</b></div></div></div>
-        <div class="lb-flt"><input type="search" id="lbQ" placeholder="Search ${kw(L.kind)}s, codes, teams, countries, industries or applications…" value="${esc(L.q)}"><select id="lbCat"><option value="">All Categories</option>${cats.map(c => `<option${c === L.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>${msHTML('teams', 'Teams', teamsOf(), L.teams)}${msHTML('inds', 'Industries', indsOf(), L.inds)}</div></div>${chipsHTML()}
+        <div class="lb-flt"><input type="search" id="lbQ" placeholder="Search ${kw(L.kind)}s, codes, teams, countries, industries or applications…" value="${esc(L.q)}"><select id="lbCat"><option value="">All Categories</option>${cats.map(c => `<option${c === L.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>${msHTML('teams', 'Teams', teamsOf(), L.teams)}${msHTML('inds', 'Industries', indsOf(), L.inds)}${msHTML('cset', 'Countries', K().cols.map(c => c.id), L.cset, id => { const c = K().cols.find(x => x.id === id) || {}; return (c.name || id) + ' · ' + String(c.team || '').replace(/ Team$/, ''); })}</div></div>${chipsHTML()}
       <div class="lb-bar"><div class="seg" id="lbKind"><button type="button" data-k="p" class="${L.kind === 'p' ? 'on' : ''}">Products ${lib.products.length}</button><button type="button" data-k="s" class="${L.kind === 's' ? 'on' : ''}">Services ${lib.services.length}</button></div>
         <div class="seg" id="lbView">${views.map(v => `<button type="button" data-v="${v[0]}" class="${L.view === v[0] ? 'on' : ''}">${v[1]}</button>`).join('')}</div></div>
       <div id="lbBody">${body}</div>`;
@@ -193,20 +194,20 @@
   }
 
   function wire(box) {
-    box.querySelector('#lbKind').onclick = e => { const b = e.target.closest('button'); if (b) { L.kind = b.dataset.k; L.team = L.country = L.ind = L.cat = ''; L.teams.clear(); L.inds.clear(); L.mind = ''; draw(); } };
+    box.querySelector('#lbKind').onclick = e => { const b = e.target.closest('button'); if (b) { L.kind = b.dataset.k; L.team = L.country = L.ind = L.cat = ''; L.teams.clear(); L.inds.clear(); L.cset.clear(); L.mind = ''; draw(); } };
     box.querySelector('#lbView').onclick = e => { const b = e.target.closest('button'); if (b) { L.view = b.dataset.v; draw(); } };
     const q = box.querySelector('#lbQ'); q.oninput = () => { clearTimeout(L.qt); L.qt = setTimeout(() => { const v = q.value, p = q.selectionStart; L.q = v; draw(); const n = $('lbQ'); n.focus(); if (n.value !== v) n.value = v; n.setSelectionRange(p, p); }, 400); };
     box.querySelector('#lbCat').onchange = e => { L.cat = e.target.value; draw(); };
     const fl = box.querySelector('.lb-flt');
     fl.onclick = e => {
       const b = e.target.closest('[data-msb]'); if (b) { L.msOpen = L.msOpen === b.dataset.msb ? '' : b.dataset.msb; return draw(); }
-      const cl = e.target.closest('[data-msclr]'); if (cl) { e.preventDefault(); (cl.dataset.msclr === 'teams' ? L.teams : L.inds).clear(); return draw(); }
+      const cl = e.target.closest('[data-msclr]'); if (cl) { e.preventDefault(); (cl.dataset.msclr === 'teams' ? L.teams : cl.dataset.msclr === 'cset' ? L.cset : L.inds).clear(); return draw(); }
       if (e.target.closest('[data-msdone]')) { e.preventDefault(); L.msOpen = ''; return draw(); }
     };
-    fl.onchange = e => { const c = e.target.closest('[data-msv]'); if (!c) return; const set = c.dataset.msk === 'teams' ? L.teams : L.inds; c.checked ? set.add(c.dataset.msv) : set.delete(c.dataset.msv); draw(); };
+    fl.onchange = e => { const c = e.target.closest('[data-msv]'); if (!c) return; const set = c.dataset.msk === 'teams' ? L.teams : c.dataset.msk === 'cset' ? L.cset : L.inds; c.checked ? set.add(c.dataset.msv) : set.delete(c.dataset.msv); draw(); };
     const fc = box.querySelector('.lb-fchips'); if (fc) fc.onclick = e => {
-      const r = e.target.closest('[data-rm]'); if (r) { e.preventDefault(); const k = r.dataset.rm; if (k === 'cat') L.cat = ''; else if (k === 'q') L.q = ''; else (k === 'teams' ? L.teams : L.inds).delete(r.dataset.v); return draw(); }
-      if (e.target.closest('[data-clrall]')) { e.preventDefault(); L.teams.clear(); L.inds.clear(); L.cat = ''; L.q = ''; draw(); }
+      const r = e.target.closest('[data-rm]'); if (r) { e.preventDefault(); const k = r.dataset.rm; if (k === 'cat') L.cat = ''; else if (k === 'q') L.q = ''; else (k === 'teams' ? L.teams : k === 'cset' ? L.cset : L.inds).delete(r.dataset.v); return draw(); }
+      if (e.target.closest('[data-clrall]')) { e.preventDefault(); L.teams.clear(); L.inds.clear(); L.cset.clear(); L.cat = ''; L.q = ''; draw(); }
     };
     box.querySelector('#lbAskBtn').onclick = () => { L.ask.open = !L.ask.open; syncAsk(); };
     const mg = box.querySelector('#lbManage'); if (mg) mg.onclick = () => openManage();
@@ -217,11 +218,11 @@
       const im = e.target.closest('.ind-more'); if (im) { e.preventDefault(); im.closest('td').classList.toggle('open'); return; }
       const ch = e.target.closest('[data-cat]'); if (ch && !e.target.closest('[data-open]')) { const c = ch.dataset.cat; L.shut.has(c) ? L.shut.delete(c) : L.shut.add(c); return draw(); }
       const t = e.target.closest('[data-team]'); if (t) { L.team = t.dataset.team; L.country = ''; L.teams = new Set([L.team]); return draw(); } // the team button also ticks that team in the Teams filter, so more filters can be added on top
-      const c = e.target.closest('[data-country]'); if (c) { L.country = c.dataset.country; return draw(); }
+      const c = e.target.closest('[data-country]'); if (c) { L.country = c.dataset.country; L.cset = L.country ? new Set([L.country]) : new Set(); return draw(); }
       const i = e.target.closest('[data-ind]'); if (i) { L.ind = i.dataset.ind; L.inds = new Set([L.ind]); return draw(); }
       const o = e.target.closest('[data-open]'); if (o) { e.preventDefault(); openItem(o.closest('tr').dataset.id); }
     };
-    const cs = box.querySelector('#lbCountry'); if (cs) cs.onchange = () => { L.country = cs.value; draw(); };
+    const cs = box.querySelector('#lbCountry'); if (cs) cs.onchange = () => { L.country = cs.value; L.cset = new Set([L.country]); draw(); };
   }
 
   // ---------------------------------------------------------------- Ask the Library: a side bar (answers come only from the Library data, worked out in this browser)
@@ -353,7 +354,7 @@
     d.innerHTML = `<div class="mg-page"><div class="mg-top"><button type="button" class="g" id="mgX">← Back to Library</button><h2>Manage the Library</h2><div class="seg" id="mgKind"><button type="button" data-k="p" class="${L.kind === 'p' ? 'on' : ''}">Products</button><button type="button" data-k="s" class="${L.kind === 's' ? 'on' : ''}">Services</button></div><span class="grow"></span></div>
       <div class="mg-tabs">${tabs.map(t => `<button type="button" data-tab="${t[0]}" class="${L.mtab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div><div class="mg-main">${main}</div></div>`;
     d.querySelector('#mgX').onclick = () => { try { if (history.state && history.state.lbm) return history.back(); } catch (x) { } closeManage(); };
-    d.querySelector('#mgKind').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.k !== L.kind) { L.kind = b.dataset.k; L.team = L.country = L.ind = L.cat = ''; L.teams.clear(); L.inds.clear(); L.mind = ''; draw(); } };
+    d.querySelector('#mgKind').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.k !== L.kind) { L.kind = b.dataset.k; L.team = L.country = L.ind = L.cat = ''; L.teams.clear(); L.inds.clear(); L.cset.clear(); L.mind = ''; draw(); } };
     d.querySelector('.mg-tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { L.mtab = b.dataset.tab; mgDraw(); } };
     const qi = d.querySelector('#mgI'); if (qi) qi.oninput = () => { L.iq = qi.value; const p = qi.selectionStart; mgDraw(); const n = $('mgI'); n.focus(); n.setSelectionRange(p, p); };
     const q = d.querySelector('#mgQ'); if (q) q.oninput = () => { L.mq = q.value; const p = q.selectionStart; mgDraw(); const n = $('mgQ'); n.focus(); n.setSelectionRange(p, p); };
