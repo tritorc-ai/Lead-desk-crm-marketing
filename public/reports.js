@@ -91,13 +91,18 @@
     });
     return B;
   }
+  // which leads the report covers: every lead, only Meta Ads leads, or everything except them. Opened from the Meta Leads tab it starts on Meta.
+  const SC = { v: '' }, META_SRC = 'Meta Ads Form fill up';
+  const scopeOk = l => (SC.v === 'meta' ? l.Source === META_SRC : SC.v === 'nometa' ? l.Source !== META_SRC : true);
+  const SCOPES = [['all', 'All leads'], ['meta', 'Meta Ads leads'], ['nometa', 'Without Meta leads']];
+  window.repScopeReset = () => { SC.v = ''; };
   function makeCtx() {
     const per = period(), win = per.days < 5 && R.gran === 'auto' ? { from: per.to.slice(0, 8) + '01', to: monthEnd(+per.to.slice(0, 4), +per.to.slice(5, 7)), expanded: 1 } : { from: per.from, to: per.to };
     win.days = dn(win.to) - dn(win.from) + 1;
     let g = R.gran; if (g === 'auto') g = win.days <= 31 ? 'day' : win.days <= 100 ? 'week' : win.days <= 400 ? 'month' : 'quarter';
     if (g === 'year' && win.days < 28) g = 'day'; // a single financial-year bucket for a short window is useless
     const B = makeBuckets(win, g), td = today(), last = B.filter(b => b.s <= td).length - 1;
-    return { leads: view(true), per, win, B, last: last < 0 ? B.length - 1 : last };
+    return { leads: view(true).filter(scopeOk), per, win, B, last: last < 0 ? B.length - 1 : last };
   }
 
   // ------------------------------------------------------------------ numbers
@@ -357,8 +362,9 @@
     else { const p = period(); R.from = addDays(p.from, dir * p.days); R.to = addDays(p.to, dir * p.days); }
   }
   function toolbarHTML(ctx, fys) {
+    const scopeBar = `<div class="rbar tchips"><b>Leads</b>${SCOPES.map(o => `<button class="tc ${SC.v === o[0] ? 'on' : ''}" data-scope="${o[0]}">${o[1]}</button>`).join('')}</div>`;
     const sel = S.f.Team || new Set(), teams = teamsAll(), oth = otherTeams(), othOn = oth.length && oth.every(t => sel.has(t));
-    return `<div class="rbar"><label>Period <select id="rPt">${[['fy', 'Financial year'], ['quarter', 'Quarter'], ['month', 'Month'], ['week', 'Week'], ['day', 'Day'], ['custom', 'Date range']].map(o => `<option value="${o[0]}" ${o[0] === R.ptype ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></label>${pickerHTML(fys)}
+    return scopeBar + `<div class="rbar"><label>Period <select id="rPt">${[['fy', 'Financial year'], ['quarter', 'Quarter'], ['month', 'Month'], ['week', 'Week'], ['day', 'Day'], ['custom', 'Date range']].map(o => `<option value="${o[0]}" ${o[0] === R.ptype ? 'selected' : ''}>${o[1]}</option>`).join('')}</select></label>${pickerHTML(fys)}
       <button class="g" id="rPrev" title="Previous period">◀</button><button class="g" id="rNext" title="Next period">▶</button>
       <label><select id="rQuick">${QUICK.map(o => `<option value="${o[0]}">${o[1]}</option>`).join('')}</select></label>
       <span class="pname"><b>${esc(ctx.per.label)}</b> <span class="note">${ctx.per.days} day${ctx.per.days > 1 ? 's' : ''}${ctx.win.expanded ? ' · trend shows the whole month' : ''}</span></span></div>
@@ -406,11 +412,11 @@
   }
   let CARDS = [];
   window.renderReports = function () {
-    const el = $('rep'), fys = fyList(); ensureState(fys);
+    const el = $('rep'), fys = fyList(); ensureState(fys); if (!SC.v) SC.v = (typeof META_VIEW !== 'undefined' && META_VIEW) ? 'meta' : 'all';
     const ctx = makeCtx(), tabMs = M.filter(m => m.tab === TABS.indexOf(R.tab)).sort((a, b) => a.n - b.n);
     CARDS = tabMs.map(m => buildCard(m, ctx));
     el.className = 'sz-' + R.size;
-    el.innerHTML = `${toolbarHTML(ctx, fys)}<div class="note" style="margin:2px 0 6px">${ctx.leads.length.toLocaleString()} leads match the filters at the top (entity, team, salesperson, source …). Hover over any chart for exact values.</div>
+    el.innerHTML = `${toolbarHTML(ctx, fys)}<div class="note" style="margin:2px 0 6px">${ctx.leads.length.toLocaleString()} leads in this report${SC.v === 'meta' ? ' (Meta Ads leads only)' : SC.v === 'nometa' ? ' (without Meta leads)' : ''} match the filters at the top (entity, team, salesperson, source …). Hover over any chart for exact values.</div>
       <div class="kpis">${kpis(ctx).map(k => `<div class="kpi"${k[2] ? tip(k[2]) : ''}><b>${k[0]}</b><span>${k[1]}</span>${k[3] || ''}</div>`).join('')}</div>
       <div class="rtabs">${TABS.map(t => `<button data-rt="${esc(t)}" class="${t === R.tab ? 'on' : ''}">${esc(t)}</button>`).join('')}</div><div id="rcards">${CARDS.map(c => cardHTML(c, ctx)).join('')}${R.tab === 'Quotation and Revenue' ? ongoingHTML(ctx) : ''}</div>`;
     wireToolbar(el, ctx, fys);
@@ -424,8 +430,9 @@
     on('rQuick', e => { if (e.target.value) { quick(e.target.value); rr(); } }); on('rGran', e => { R.gran = e.target.value; rr(); }); on('rLines', e => { R.lines = e.target.value; rr(); });
     on('rSize', e => { R.size = e.target.value; ls.set('crm_rsize', R.size); rr(); });
     $('rPrev').onclick = () => { step(-1); rr(); }; $('rNext').onclick = () => { step(1); rr(); };
+    el.querySelectorAll('[data-scope]').forEach(b => (b.onclick = () => { SC.v = b.dataset.scope; rr(); }));
     el.querySelectorAll('[data-rt]').forEach(b => (b.onclick = () => { R.tab = b.dataset.rt; rr(); }));
-    el.querySelectorAll('.tc').forEach(b => (b.onclick = () => { const t = b.dataset.team; if (!t) delete S.f.Team; else { if (!S.f.Team) S.f.Team = new Set(); if (t === '__other__') { const o = otherTeams(), all = o.every(x => S.f.Team.has(x)); o.forEach(x => (all ? S.f.Team.delete(x) : S.f.Team.add(x))); } else S.f.Team.has(t) ? S.f.Team.delete(t) : S.f.Team.add(t); if (!S.f.Team.size) delete S.f.Team; } filtersChanged(); }));
+    el.querySelectorAll('.tc:not([data-scope])').forEach(b => (b.onclick = () => { const t = b.dataset.team; if (!t) delete S.f.Team; else { if (!S.f.Team) S.f.Team = new Set(); if (t === '__other__') { const o = otherTeams(), all = o.every(x => S.f.Team.has(x)); o.forEach(x => (all ? S.f.Team.delete(x) : S.f.Team.add(x))); } else S.f.Team.has(t) ? S.f.Team.delete(t) : S.f.Team.add(t); if (!S.f.Team.size) delete S.f.Team; } filtersChanged(); }));
     if ($('ogAll')) $('ogAll').onchange = e => { R.allOngoing = e.target.checked; rr(); };
     el.querySelectorAll('tr[data-open]').forEach(tr => (tr.onclick = () => openForm(tr.dataset.open)));
     el.querySelectorAll('[data-present]').forEach(b => (b.onclick = () => present(b.dataset.present)));

@@ -234,6 +234,7 @@ let META_VIEW = false; try { META_VIEW = sessionStorage.getItem('crm_metaview') 
 const metaView = v => { META_VIEW = v; try { sessionStorage.setItem('crm_metaview', v ? '1' : '0'); } catch (e) {} };
 function metaSplit(l) { return (l.Source === META_V) !== META_VIEW; } // Leads tab hides Meta leads; Meta Leads tab shows only them
 function deskTabClick(t) {
+  if (t === 'rep' && window.repScopeReset) repScopeReset();
   if (t === 'meta') { metaView(true); if (S.tab === 'grid') { filtersChanged(); deskMetaTab(); } else showTab('grid'); return true; }
   if (t === 'grid' && META_VIEW) { metaView(false); if (S.tab === 'grid') { filtersChanged(); deskMetaTab(); return true; } }
   return false;
