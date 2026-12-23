@@ -161,6 +161,7 @@ function rowHTML_D(l) {
   return `<tr data-id="${esc(l.id)}" class="${l.Starred ? 'is-star' : ''}">
 <td class="c-star">${starHTML(l)}</td>
 <td class="c-lead"><div class="who">${avatarHTML(l)}<div class="wt"><a href="#" class="nm" data-open>${esc(t.nm)}</a>${t.sub ? `<div class="sb" title="${esc(t.sub)}">${esc(t.sub)}</div>` : ''}${t.rq ? `<div class="rq" title="${esc(t.rq)}">${esc(t.rq)}</div>` : ''}<div class="tags">${tagsHTML(l)}</div></div></div></td>
+${['Contact No', 'Email', 'Country'].map(k => `<td class="c-x" title="${esc(l[k] || '')}">${l[k] ? esc(l[k]) : ''}</td>`).join('')}
 <td class="c-sp">${esc(l.Salesperson) || '<span class="mut">Not assigned</span>'}</td>
 <td class="c-gr">${gradeHTML(l, 1)}</td>
 <td class="c-pr num">${probHTML(l)}</td>
@@ -170,7 +171,7 @@ function rowHTML_D(l) {
 <td class="c-val num">${svHTML(l)}</td>
 <td class="c-mail">${mailCellHTML(l)}</td>
 <td class="c-st">${stHTML(l)}</td>
-${['Contact No', 'Email', 'Country', 'Industry Type', 'Product/Service', 'Product Category', 'Product Name', 'Ad Campaign ID'].map(k => `<td class="c-x" title="${esc(l[k] || '')}">${l[k] ? esc(l[k]) : ''}</td>`).join('')}<td class="c-id">${idHTML(l['Lead No'])}</td><td class="c-id">${idHTML(l['ERP/CRM Ref No'])}</td><td class="c-id">${idHTML(l['Deal No'])}</td><td class="c-id">${idHTML(l['Quotation No'])}</td><td class="c-id">${idHTML(l['Sales Order No'])}</td>${(DK.xcols || []).map(k => { const v = l.extra && l.extra[k]; return `<td class="c-x" title="${esc(v || '')}">${v ? esc(v) : ''}</td>`; }).join('')}</tr>`;
+${['Industry Type', 'Product/Service', 'Product Category', 'Product Name', 'Ad Campaign ID'].map(k => `<td class="c-x" title="${esc(l[k] || '')}">${l[k] ? esc(l[k]) : ''}</td>`).join('')}<td class="c-id">${idHTML(l['Lead No'])}</td><td class="c-id">${idHTML(l['ERP/CRM Ref No'])}</td><td class="c-id">${idHTML(l['Deal No'])}</td><td class="c-id">${idHTML(l['Quotation No'])}</td><td class="c-id">${idHTML(l['Sales Order No'])}</td>${(DK.xcols || []).map(k => { const v = l.extra && l.extra[k]; return `<td class="c-x" title="${esc(v || '')}">${v ? esc(v) : ''}</td>`; }).join('')}</tr>`;
 }
 function cardHTML(l) {
   const t = leadText(l);
@@ -366,8 +367,8 @@ function deskSyncControls() {
 }
 
 // ------------------------------------------------------------------ list (Table / Cards)
-const TH = [['', ''], ['lead', 'Lead', 'c-lead'], ['sp', 'Salesperson'], ['grade', 'Grade · rating'], ['prob', 'Conversion %', 'num'], ['date', 'Enquiry'], ['lq', 'Lead → quote', 'num'], ['qv', 'Quote value', 'num'], ['sv', 'Sale value', 'num'], ['mail', 'E-mail'], ['status', 'Status'],
-  ['f:Contact No', 'Phone', 'c-x'], ['f:Email', 'Email address', 'c-x'], ['f:Country', 'Country', 'c-x'], ['f:Industry Type', 'Industry', 'c-x'], ['f:Product/Service', 'Product / service', 'c-x'], ['f:Product Category', 'Product category', 'c-x'], ['f:Product Name', 'Product', 'c-x'], ['f:Ad Campaign ID', 'Ad campaign', 'c-x'],
+const TH = [['', ''], ['lead', 'Lead', 'c-lead'], ['f:Contact No', 'Phone', 'c-x'], ['f:Email', 'Email address', 'c-x'], ['f:Country', 'Country', 'c-x'], ['sp', 'Salesperson'], ['grade', 'Grade · rating'], ['prob', 'Conversion %', 'num'], ['date', 'Enquiry'], ['lq', 'Lead → quote', 'num'], ['qv', 'Quote value', 'num'], ['sv', 'Sale value', 'num'], ['mail', 'E-mail'], ['status', 'Status'],
+  ['f:Industry Type', 'Industry', 'c-x'], ['f:Product/Service', 'Product / service', 'c-x'], ['f:Product Category', 'Product category', 'c-x'], ['f:Product Name', 'Product', 'c-x'], ['f:Ad Campaign ID', 'Ad campaign', 'c-x'],
   ['no', 'CRM lead no.', 'c-id'], ['ref', 'ERP / CRM ref', 'c-id'], ['deal', 'Deal no.', 'c-id'], ['qno', 'Quotation no.', 'c-id'], ['so', 'Sales order no.', 'c-id']];
 const ASC = ['lead', 'sp', 'status', 'no', 'ref', 'deal', 'qno', 'so'];
 function drawList(keep) {
