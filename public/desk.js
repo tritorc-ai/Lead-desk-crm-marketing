@@ -229,8 +229,21 @@ function deskCountries() {
 }
 // Meta Leads: leads that came from Facebook / Instagram lead ads (Source = "Meta Ads Form fill up"), kept one click away at the top of the page.
 const META_V = 'Meta Ads Form fill up'; let META_CFG = null;
+// the "Meta Leads" tab between Leads and Leaderboard: the Leads page with the Source filter set to Meta
+function metaOnly() { const s = S.f.Source; return !!(s && s.size === 1 && s.has(META_V)); }
+function deskTabClick(t) {
+  if (t === 'meta') { if (!metaOnly()) { S.f.Source = new Set([META_V]); if (S.tab === 'grid') filtersChanged(); } if (S.tab !== 'grid') showTab('grid'); deskMetaTab(); return true; }
+  if (t === 'grid' && metaOnly()) { delete S.f.Source; if (S.tab === 'grid') { filtersChanged(); deskMetaTab(); return true; } }
+  return false;
+}
+function deskMetaTab() {
+  const bt = $('metaTab'); if (!bt || !S.user) return; let n = 0; S.L.forEach(l => { if (l.Source === META_V) n++; });
+  bt.hidden = !n && S.tab !== 'meta'; $('tabMeta').textContent = nf(n);
+  const on = S.tab === 'grid' && metaOnly(); bt.classList.toggle('on', on); const g = document.querySelector('#tabs [data-t="grid"]'); if (g && on) g.classList.remove('on');
+}
 function deskSrc() {
   const el = $('dkSrc'); if (!el || !S.user) return;
+  deskMetaTab();
   if (META_CFG === null) { META_CFG = false; api('/api/meta/status').then(r => { META_CFG = !!(r && r.configured); deskSrc(); }).catch(() => {}); }
   let all = 0, meta = 0; S.L.forEach(l => { if (!pass(l, 'Source')) return; all++; if (l.Source === META_V) meta++; });
   const sel = S.f.Source || new Set(), on = sel.size === 1 && sel.has(META_V), can = ['admin', 'marketing'].includes(S.user.role);

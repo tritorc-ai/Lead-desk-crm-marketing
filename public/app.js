@@ -874,7 +874,7 @@ function showTab(t) {
   ['grid', 'lb', 'rep', 'lib', 'io', 'adm'].forEach(s => ($(s).hidden = s !== t)); closePop(); refreshFilterUI(); if (window.deskTab) deskTab(t);
   if (t === 'grid') { if (syncExtras()) layoutGrid(); else renderBody(); } else if (t === 'lb') { if (window.renderLeaderboard) renderLeaderboard(); } else if (t === 'rep') renderReports(); else if (t === 'lib') { if (window.renderLibrary) renderLibrary(); } else if (t === 'io') renderIO(); else if (t === 'adm') renderAdmin();
 }
-$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) showTab(b.dataset.t); };
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b && !(window.deskTabClick && deskTabClick(b.dataset.t))) showTab(b.dataset.t); };
 $('newBtn').onclick = () => openForm(null);
 $('umBtn').onclick = e => popover(e.currentTarget, el => {
   el.style.minWidth = '230px';
