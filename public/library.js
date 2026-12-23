@@ -98,7 +98,7 @@
     return h + `<div class="cv-foot">ⓘ Showing <b>${items.length}</b> ${kw(L.kind)}s across <b>${groupByCat(items).size}</b> categories. ${notSold} ${kw(L.kind)}s are not sold in any team. <span class="mut">Click a name for the countries; click a category to fold it.</span></div>`;
   }
   function viewTeam() {
-    const teams = teamsOf(); if (!L.team || !teams.includes(L.team)) L.team = teams[0] || '';
+    const teams = teamsOf(); if (L.teams.size && !L.teams.has(L.team)) L.team = teams.find(t => L.teams.has(t)) || L.team; if (!L.team || !teams.includes(L.team)) L.team = teams[0] || '';
     const cs = colsOfTeam(L.team), items = K().items;
     const cnt = c => items.filter(i => i.c.includes(c.id)).length;
     const sel = L.country && cs.some(c => c.id === L.country) ? [L.country] : cs.map(c => c.id), only = new Set(sel);
@@ -114,7 +114,7 @@
       <p class="mut">${list.length} ${kw(L.kind)}${list.length === 1 ? '' : 's'} sold in ${esc(c.name || '')}.</p>` + itemTable(list, new Set([L.country]));
   }
   function viewIndustry() {
-    const inds = indsOf(); if (!L.ind || !inds.includes(L.ind)) L.ind = inds[0] || '';
+    const inds = indsOf(); if (L.inds.size && !L.inds.has(L.ind)) L.ind = inds.find(t => L.inds.has(t)) || L.ind; if (!L.ind || !inds.includes(L.ind)) L.ind = inds[0] || '';
     const apps = K().apps.filter(a => a.industry === L.ind), ids = new Set(apps.map(a => a.id)), list = K().items.filter(i => i.a.some(a => ids.has(a)) && matches(i));
     return `<div class="lb-teams">${inds.map(t => `<button type="button" class="chip ${t === L.ind ? 'on' : ''}" data-ind="${esc(t)}">${esc(t)}</button>`).join('')}</div>
       <div class="lb-ctry">${apps.filter(a => !/^General \(/.test(a.name)).length ? `<button type="button" class="g" data-apps="1">☰ View all ${apps.filter(a => !/^General \(/.test(a.name)).length} applications of ${esc(L.ind)}</button>` : '<span class="mut">No application listed for ' + esc(L.ind) + '</span>'}</div>
@@ -216,9 +216,9 @@
       if (e.target.closest('[data-apps]')) { e.preventDefault(); return openAppsPop(); }
       const im = e.target.closest('.ind-more'); if (im) { e.preventDefault(); im.closest('td').classList.toggle('open'); return; }
       const ch = e.target.closest('[data-cat]'); if (ch && !e.target.closest('[data-open]')) { const c = ch.dataset.cat; L.shut.has(c) ? L.shut.delete(c) : L.shut.add(c); return draw(); }
-      const t = e.target.closest('[data-team]'); if (t) { L.team = t.dataset.team; L.country = ''; return draw(); }
+      const t = e.target.closest('[data-team]'); if (t) { L.team = t.dataset.team; L.country = ''; L.teams = new Set([L.team]); return draw(); } // the team button also ticks that team in the Teams filter, so more filters can be added on top
       const c = e.target.closest('[data-country]'); if (c) { L.country = c.dataset.country; return draw(); }
-      const i = e.target.closest('[data-ind]'); if (i) { L.ind = i.dataset.ind; return draw(); }
+      const i = e.target.closest('[data-ind]'); if (i) { L.ind = i.dataset.ind; L.inds = new Set([L.ind]); return draw(); }
       const o = e.target.closest('[data-open]'); if (o) { e.preventDefault(); openItem(o.closest('tr').dataset.id); }
     };
     const cs = box.querySelector('#lbCountry'); if (cs) cs.onchange = () => { L.country = cs.value; draw(); };
