@@ -707,3 +707,14 @@ dialog.lbdlg .lbav,dialog.lbdlg .lbav img,dialog.lbdlg .lbav>span{width:84px;hei
 .lb-mgd .lb-hist{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:2px;background:#fff;border:1px solid #e2e8f0;border-radius:14px;overflow:hidden}.lb-mgd .lb-hist li{display:flex;flex-direction:column;gap:2px;padding:11px 16px;border-bottom:1px solid #f1f5f9;font-size:13px}.lb-mgd .lb-hist li:last-child{border:0}
 @media(max-width:760px){.mg-two{grid-template-columns:1fr}}
 .fchip.fq{background:#fffbeb;border-color:#fde68a;color:#92400e}.lb-flt input[type=search]{min-width:300px}
+
+/* Library: industries column and hover card */
+.cv-t td.cv-ind{min-width:230px;max-width:280px;vertical-align:middle;padding:8px 12px}.ind-i{position:relative;padding:3px 0 3px 14px;font-size:12.5px;line-height:1.35;color:#1e293b}.ind-i::before{content:"";position:absolute;left:2px;top:50%;width:6px;height:6px;margin-top:-3px;border-radius:50%;background:#10b981}.ind-i.x{display:none}.cv-ind.open .ind-i.x{display:block}
+.ind-more{display:inline-block;margin-top:4px;font-size:12px;font-weight:600;color:#4f46e5;text-decoration:none;background:#eef2ff;border-radius:999px;padding:2px 10px}.ind-more:hover{background:#e0e7ff}.ind-more .m2{display:none}.cv-ind.open .ind-more .m1{display:none}.cv-ind.open .ind-more .m2{display:inline}
+#lbTip{position:fixed;z-index:200;display:none;pointer-events:none;width:max-content;max-width:min(360px,92vw);background:#fff;border:1px solid #e2e8f0;border-radius:14px;box-shadow:0 14px 40px #0f172a33;padding:12px 14px;font-size:12.5px;color:#0f172a}
+#lbTip .tp-h{display:flex;align-items:center;gap:8px;margin-bottom:8px;padding-bottom:8px;border-bottom:1px solid #f1f5f9}#lbTip .tp-h b{font-size:14px}#lbTip .tp-n{margin-left:auto;color:#64748b;font-size:12px;white-space:nowrap}
+#lbTip .tp-s{font-weight:700;font-size:11px;text-transform:uppercase;letter-spacing:.04em;margin:8px 0 5px}#lbTip .tp-s.ok{color:#15803d}#lbTip .tp-s.no{color:#b91c1c}.tp-cs{display:flex;flex-wrap:wrap;gap:5px}.tp-c{border-radius:7px;padding:2px 9px;font-size:12px;font-weight:500}.tp-c.ok{background:#dcfce7;color:#166534}.tp-c.no{background:#f1f5f9;color:#64748b}
+
+/* Library: Manage as its own page */
+.mg-page{background:#fff;border:1px solid #e2e8f0;border-radius:18px;box-shadow:0 2px 10px #0f172a0d;overflow:hidden}.mg-page .mg-top{padding:18px 24px 12px;border-bottom:0}.mg-page .mg-main{min-height:60vh;overflow:visible}.mg-page .mg-top h2{font-size:22px}
+.mg-page .mg-app button.g{padding:5px 14px;font-size:12px}.mg-page .mg-app b{font-weight:600}
