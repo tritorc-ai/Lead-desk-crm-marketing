@@ -2,7 +2,7 @@
    Data comes from /api/library (first filled from the "Who sells What & Where" Excel and the ERP product / service list). */
 (function () {
   'use strict';
-  const L = { lib: null, base: '', kind: 'p', view: 'item', q: '', cat: '', tf: '', shut: new Set(), ask: { open: false, msgs: [] }, team: '', country: '', ind: '', manage: false, saving: false };
+  const L = { lib: null, base: '', kind: 'p', view: 'item', q: '', cat: '', teams: new Set(), inds: new Set(), msOpen: '', mtab: 'teams', mind: '', mq: '', shut: new Set(), ask: { open: false, msgs: [] }, team: '', country: '', ind: '', manage: false, saving: false };
   const isAdmin = () => !!(S.user && S.user.role === 'admin');
   const K = () => (L.kind === 'p' ? { cols: L.lib.pcols, apps: L.lib.papps, items: L.lib.products } : { cols: L.lib.scols, apps: L.lib.sapps, items: L.lib.services });
   const uniq = a => [...new Set(a)];
@@ -26,9 +26,11 @@
 
   // ---------------------------------------------------------------- what sells where
   const soldCols = it => { const s = new Set(it.c); return K().cols.filter(c => s.has(c.id)); };
+  let _ids = null; const indIds = () => _ids || (_ids = new Set(K().apps.filter(a => L.inds.has(a.industry)).map(a => a.id)));
   const matches = it => {
     if (L.cat && it.cat !== L.cat) return false;
-    if (L.tf && !colsOfTeam(L.tf).some(c => it.c.includes(c.id))) return false;
+    if (L.teams.size && !K().cols.some(c => L.teams.has(c.team) && it.c.includes(c.id))) return false;
+    if (L.inds.size) { const ids = indIds(); if (!it.a.some(a => ids.has(a))) return false; }
     const q = lc(L.q); if (!q) return true;
     return lc(it.cat + ' ' + it.name + ' ' + it.sku).includes(q) || soldCols(it).some(c => lc(c.name + ' ' + c.team).includes(q));
   };
@@ -52,25 +54,26 @@
 
   const TC = ['#2563eb', '#16a34a', '#7c3aed', '#ea580c', '#0891b2', '#db2777', '#ca8a04', '#475569'];
   function viewItem() {
-    const items = K().items.filter(matches), teams = teamsOf(), cols = K().cols;
+    const items = K().items.filter(matches), allTeams = teamsOf(), teams = L.teams.size ? allTeams.filter(t => L.teams.has(t)) : allTeams, cols = K().cols;
     if (!items.length) return '<div class="dk-empty">Nothing matches.</div>';
-    const dot = (t, i) => `<span class="cv-dot" style="background:${TC[i % TC.length]}"></span>${esc(t.replace(/ Team$/, ''))}`;
+    const dot = t => `<span class="cv-dot" style="background:${TC[allTeams.indexOf(t) % TC.length]}"></span>${esc(t.replace(/ Team$/, ''))}`;
     const showInd = items.some(i => i.a.length), indOf = it => uniq(it.a.map(id => (K().apps.find(a => a.id === id) || {}).industry).filter(Boolean));
     let h = '';
     for (const [cat, list] of groupByCat(items)) {
       const none = list.every(it => !it.c.length), open = !L.shut.has(cat);
       h += `<div class="cv-cat"><div class="cv-ch ${none ? 'none' : ''}" data-cat="${esc(cat)}">${none ? '<span class="cv-ic">⊘</span>' : ''}<b>${esc(cat || 'Other')}</b> <span class="mut">(${list.length} ${kw(L.kind)}${list.length === 1 ? '' : 's'})</span><span class="cv-car">${open ? '▴' : '▾'}</span></div>`;
       if (open) {
-        h += `<div class="tscroll" style="max-height:none"><table class="cv-t"><thead><tr><th>${L.kind === 'p' ? 'Product' : 'Service'}</th><th>Code</th>${teams.map((t, i) => `<th>${dot(t, i)}</th>`).join('')}<th>Total coverage</th>${showInd ? '<th>Industries</th>' : ''}</tr></thead><tbody>`;
+        h += `<div class="tscroll" style="max-height:none"><table class="cv-t"><thead><tr><th>${L.kind === 'p' ? 'Product' : 'Service'}</th><th>Code</th>${teams.map(t => `<th>${dot(t)}</th>`).join('')}<th>Total coverage</th>${showInd ? '<th>Industries</th>' : ''}</tr></thead><tbody>`;
         list.forEach(it => {
           const s = new Set(it.c), hit = teams.filter(t => colsOfTeam(t).some(c => s.has(c.id))).length;
           h += `<tr data-id="${esc(it.id)}"><td><a href="#" class="nm" data-open>${esc(it.name)}</a></td><td>${esc(it.sku || '–')}</td>`;
-          teams.forEach((t, i) => {
-            const cs = colsOfTeam(t), n = cs.filter(c => s.has(c.id)).length, pc = cs.length ? Math.round(n * 100 / cs.length) : 0;
-            h += it.c.length ? `<td><div class="cv-cell"><div class="cv-n">${n} / ${cs.length}</div><div class="cv-bar"><i style="width:${pc}%;background:${TC[i % TC.length]}"></i></div><div class="cv-p">${pc}%</div></div></td>` : '<td class="cv-ns">⊘ Not Sold</td>';
+          teams.forEach(t => {
+            const i = allTeams.indexOf(t), cs = colsOfTeam(t), n = cs.filter(c => s.has(c.id)).length, pc = cs.length ? Math.round(n * 100 / cs.length) : 0;
+            const tip = t.replace(/ Team$/, '') + ': sold in ' + n + ' of ' + cs.length + (cs.length === 1 ? ' country' : ' countries') + '\n\nSold in: ' + (cs.filter(c => s.has(c.id)).map(c => c.name).join(', ') || 'none') + '\n\nNot sold in: ' + (cs.filter(c => !s.has(c.id)).map(c => c.name).join(', ') || 'none');
+            h += it.c.length ? `<td class="cv-hv" title="${esc(tip)}"><div class="cv-cell"><div class="cv-n">${n} / ${cs.length}</div><div class="cv-bar"><i style="width:${pc}%;background:${TC[i % TC.length]}"></i></div><div class="cv-p">${pc}%</div></div></td>` : '<td class="cv-ns">⊘ Not Sold</td>';
           });
-          h += `<td><span class="cv-pill ${hit ? '' : 'zero'}">${hit} / ${teams.length} teams</span></td>`;
-          if (showInd) { const ind = indOf(it); h += `<td class="cv-ind" title="${esc(ind.join(', '))}">${ind.length ? esc(ind.slice(0, 2).join(', ')) + (ind.length > 2 ? ` <span class="mut">+${ind.length - 2} more</span>` : '') : '<span class="mut">–</span>'}</td>`; }
+          h += `<td title="${esc(hit ? 'Sold by: ' + teams.filter(t => colsOfTeam(t).some(c => s.has(c.id))).map(t => t.replace(/ Team$/, '')).join(', ') : 'Not sold by any team')}"><span class="cv-pill ${hit ? '' : 'zero'}">${hit} / ${teams.length} teams</span></td>`;
+          if (showInd) { let ind = indOf(it); if (L.inds.size) ind = ind.filter(x => L.inds.has(x)); h += `<td class="cv-ind" title="${esc(ind.join(', '))}">${ind.length ? esc(ind.slice(0, 2).join(', ')) + (ind.length > 2 ? ` <span class="mut">+${ind.length - 2} more</span>` : '') : '<span class="mut">–</span>'}</td>`; }
           h += '</tr>';
         });
         h += '</tbody></table></div>';
@@ -111,29 +114,50 @@
     return h + '</div>';
   }
 
+  // multi-select drop-downs (teams, industries): tick as many as you like; teams and industries combine
+  function msHTML(key, label, opts, set) {
+    const open = L.msOpen === key;
+    return `<div class="ms" data-ms="${key}"><button type="button" class="ms-b${set.size ? ' on' : ''}" data-msb="${key}">${label}${set.size ? ' <b>' + set.size + '</b>' : ''} <span>▾</span></button>${open ? '<div class="ms-p">' + opts.map(o => `<label><input type="checkbox" data-msv="${esc(o)}" data-msk="${key}"${set.has(o) ? ' checked' : ''}>${esc(o.replace(/ Team$/, ''))}</label>`).join('') + '<div class="ms-f"><a href="#" data-msclr="' + key + '">Clear</a><a href="#" data-msdone>Done</a></div></div>' : ''}</div>`;
+  }
+  function chipsHTML() {
+    const t = [...L.teams], i = [...L.inds]; if (!t.length && !i.length && !L.cat) return '';
+    const c = (k, v, cls) => `<span class="fchip ${cls}">${esc(String(v).replace(/ Team$/, ''))}<a href="#" data-rm="${k}" data-v="${esc(v)}" title="Remove">×</a></span>`;
+    return `<div class="lb-fchips"><span class="mut">Showing:</span>${t.map(v => c('teams', v, 'ft')).join('')}${i.map(v => c('inds', v, 'fi')).join('')}${L.cat ? c('cat', L.cat, 'fc') : ''}<a href="#" data-clrall>Clear all</a></div>`;
+  }
   function draw() {
-    const box = $('lib'), lib = L.lib, k = K(), adm = isAdmin();
+    _ids = null; const box = $('lib'), lib = L.lib, k = K(), adm = isAdmin();
     const views = [['item', 'What sells where'], ['team', 'By team'], ['country', 'By country'], ['industry', 'By industry'], ['erp', 'ERP names']];
     const body = { item: viewItem, team: viewTeam, country: viewCountry, industry: viewIndustry, erp: viewErp }[L.view]();
     const cats = uniq(k.items.map(i => i.cat)), notSold = k.items.filter(i => !i.c.length).length;
     box.innerHTML = `<div class="lb-head"><div class="lb-title"><div><h2>${L.kind === 'p' ? 'Product' : 'Service'} Sales Coverage</h2><p class="mut" style="margin:0">Overview of which ${kw(L.kind)}s are sold across teams and regions. ${adm ? 'You are an admin: you can change the mix.' : 'Only an admin can change it.'}${lib.updated ? ' Last changed ' + esc(new Date(lib.updated).toLocaleDateString()) + ' by ' + esc(lib.updatedBy || '?') + '.' : ''}</p></div></div>
-      <div class="lb-act"><span class="lb-badge">${k.items.length} ${L.kind === 'p' ? 'Products' : 'Services'}</span><button type="button" id="lbAskBtn" class="${L.ask.open ? '' : 'g'}">✦ Ask the Library</button><a class="btn g" href="/flange-viewer.html" target="_blank" rel="noopener">3D flange viewer ↗</a>${adm ? `<button type="button" id="lbManage" class="${L.manage ? '' : 'g'}">${L.manage ? 'Close manage' : 'Manage the Library'}</button>` : ''}</div></div>
+      <div class="lb-act"><span class="lb-badge">${k.items.length} ${L.kind === 'p' ? 'Products' : 'Services'}</span><button type="button" id="lbAskBtn" class="${L.ask.open ? '' : 'g'}">✦ Ask the Library</button>${adm ? `<button type="button" id="lbAdd" class="g">+ Add a ${kw(L.kind)}</button><button type="button" id="lbManage" class="g">⚙ Manage the Library</button>` : ''}</div></div>
       <div class="lb-top"><div class="lb-kpis"><div class="lb-kpi"><span class="ki b">▣</span><div><span>${L.kind === 'p' ? 'Products' : 'Services'}</span><b>${k.items.length}</b></div></div><div class="lb-kpi"><span class="ki g">👥</span><div><span>Teams</span><b>${teamsOf().length}</b></div></div><div class="lb-kpi"><span class="ki r">⊘</span><div><span>Not Sold</span><b>${notSold}</b></div></div></div>
-        <div class="lb-flt"><input type="search" id="lbQ" placeholder="Search ${kw(L.kind)}, team or country…" value="${esc(L.q)}"><select id="lbCat"><option value="">All Categories</option>${cats.map(c => `<option${c === L.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select><select id="lbTf"><option value="">All Teams</option>${teamsOf().map(t => `<option${t === L.tf ? ' selected' : ''}>${esc(t)}</option>`).join('')}</select></div></div>
+        <div class="lb-flt"><input type="search" id="lbQ" placeholder="Search ${kw(L.kind)}, team or country…" value="${esc(L.q)}"><select id="lbCat"><option value="">All Categories</option>${cats.map(c => `<option${c === L.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>${msHTML('teams', 'Teams', teamsOf(), L.teams)}${msHTML('inds', 'Industries', indsOf(), L.inds)}</div></div>${chipsHTML()}
       <div class="lb-bar"><div class="seg" id="lbKind"><button type="button" data-k="p" class="${L.kind === 'p' ? 'on' : ''}">Products ${lib.products.length}</button><button type="button" data-k="s" class="${L.kind === 's' ? 'on' : ''}">Services ${lib.services.length}</button></div>
         <div class="seg" id="lbView">${views.map(v => `<button type="button" data-v="${v[0]}" class="${L.view === v[0] ? 'on' : ''}">${v[1]}</button>`).join('')}</div></div>
-      ${adm && L.manage ? manageHTML() : ''}<div id="lbBody">${body}</div>`;
+      <div id="lbBody">${body}</div>`;
     wire(box);
   }
 
   function wire(box) {
-    box.querySelector('#lbKind').onclick = e => { const b = e.target.closest('button'); if (b) { L.kind = b.dataset.k; L.team = L.country = L.ind = L.cat = L.tf = ''; draw(); } };
+    box.querySelector('#lbKind').onclick = e => { const b = e.target.closest('button'); if (b) { L.kind = b.dataset.k; L.team = L.country = L.ind = L.cat = ''; L.teams.clear(); L.inds.clear(); L.mind = ''; draw(); } };
     box.querySelector('#lbView').onclick = e => { const b = e.target.closest('button'); if (b) { L.view = b.dataset.v; draw(); } };
     const q = box.querySelector('#lbQ'); q.oninput = () => { clearTimeout(L.qt); L.qt = setTimeout(() => { L.q = q.value; const p = q.selectionStart; draw(); const n = $('lbQ'); n.focus(); n.setSelectionRange(p, p); }, 250); };
     box.querySelector('#lbCat').onchange = e => { L.cat = e.target.value; draw(); };
-    box.querySelector('#lbTf').onchange = e => { L.tf = e.target.value; draw(); };
+    const fl = box.querySelector('.lb-flt');
+    fl.onclick = e => {
+      const b = e.target.closest('[data-msb]'); if (b) { L.msOpen = L.msOpen === b.dataset.msb ? '' : b.dataset.msb; return draw(); }
+      const cl = e.target.closest('[data-msclr]'); if (cl) { e.preventDefault(); (cl.dataset.msclr === 'teams' ? L.teams : L.inds).clear(); return draw(); }
+      if (e.target.closest('[data-msdone]')) { e.preventDefault(); L.msOpen = ''; return draw(); }
+    };
+    fl.onchange = e => { const c = e.target.closest('[data-msv]'); if (!c) return; const set = c.dataset.msk === 'teams' ? L.teams : L.inds; c.checked ? set.add(c.dataset.msv) : set.delete(c.dataset.msv); draw(); };
+    const fc = box.querySelector('.lb-fchips'); if (fc) fc.onclick = e => {
+      const r = e.target.closest('[data-rm]'); if (r) { e.preventDefault(); const k = r.dataset.rm; if (k === 'cat') L.cat = ''; else (k === 'teams' ? L.teams : L.inds).delete(r.dataset.v); return draw(); }
+      if (e.target.closest('[data-clrall]')) { e.preventDefault(); L.teams.clear(); L.inds.clear(); L.cat = ''; draw(); }
+    };
     box.querySelector('#lbAskBtn').onclick = () => { L.ask.open = !L.ask.open; syncAsk(); };
-    const mg = box.querySelector('#lbManage'); if (mg) mg.onclick = () => { L.manage = !L.manage; draw(); };
+    const mg = box.querySelector('#lbManage'); if (mg) mg.onclick = () => openManage();
+    const ad = box.querySelector('#lbAdd'); if (ad) ad.onclick = () => mgAct('addItem');
     const bd = box.querySelector('#lbBody');
     bd.onclick = e => {
       const ch = e.target.closest('[data-cat]'); if (ch && !e.target.closest('[data-open]')) { const c = ch.dataset.cat; L.shut.has(c) ? L.shut.delete(c) : L.shut.add(c); return draw(); }
@@ -143,7 +167,6 @@
       const o = e.target.closest('[data-open]'); if (o) { e.preventDefault(); openItem(o.closest('tr').dataset.id); }
     };
     const cs = box.querySelector('#lbCountry'); if (cs) cs.onchange = () => { L.country = cs.value; draw(); };
-    if (L.manage) wireManage(box);
   }
 
   // ---------------------------------------------------------------- Ask the Library: a side bar (answers come only from the Library data, worked out in this browser)
@@ -187,6 +210,7 @@
     grip.onpointerdown = e => { e.preventDefault(); grip.setPointerCapture(e.pointerId); const mv = ev => { const w = Math.max(340, Math.min(innerWidth - 40, innerWidth - ev.clientX)); L.ask.w = w; p.style.width = w + 'px'; }; const up = () => { grip.removeEventListener('pointermove', mv); grip.removeEventListener('pointerup', up); try { localStorage.setItem('libAskW', L.ask.w); } catch (x) { } }; grip.addEventListener('pointermove', mv); grip.addEventListener('pointerup', up); };
     $('lbAskQ').focus();
   }
+  document.addEventListener('click', e => { if (L.msOpen && S.tab === 'lib' && !e.target.closest('.ms')) { L.msOpen = ''; draw(); } });
   document.addEventListener('click', e => { if (e.target.closest('#tabs')) setTimeout(() => { const p = $('libAskPanel'); if (p && S.tab !== 'lib') p.hidden = true; else if (p && S.tab === 'lib' && L.ask.open) syncAsk(); }, 0); });
 
   // ---------------------------------------------------------------- one product / service (read for all, edit for admin)
@@ -219,34 +243,58 @@
     d.showModal();
   }
 
-  // ---------------------------------------------------------------- admin: manage items, teams, countries, industries
-  function manageHTML() {
-    const k = K(), hist = (L.lib.history || []).slice(-12).reverse();
-    return `<div class="panel lb-mg"><h3>Manage the Library <span class="mut">(${L.kind === 'p' ? 'products' : 'services'})</span></h3>
-      <div class="row"><button type="button" data-m="addItem">+ Add a ${kw(L.kind)}</button></div>
-      <h4>Teams and their countries</h4>${teamsOf().map(t => `<div class="lb-mrow"><b>${esc(t)}</b> <a href="#" data-m="renTeam" data-t="${esc(t)}">rename</a> · <a href="#" data-m="addCountry" data-t="${esc(t)}">+ add country</a><div>${colsOfTeam(t).map(c => `<span class="lb-chip">${esc(c.name)} <a href="#" data-m="renCol" data-id="${esc(c.id)}" title="Rename">✎</a> <a href="#" data-m="delCol" data-id="${esc(c.id)}" title="Remove from the Library">×</a></span>`).join('')}</div></div>`).join('')}
-      <div class="row"><button type="button" class="g" data-m="addTeam">+ Add a team</button></div>
-      <h4>Industries and their applications</h4>${indsOf().map(n => `<div class="lb-mrow"><b>${esc(n)}</b> <a href="#" data-m="renInd" data-t="${esc(n)}">rename</a> · <a href="#" data-m="addApp" data-t="${esc(n)}">+ add application</a><div>${k.apps.filter(a => a.industry === n && !/^General \(/.test(a.name)).map(a => `<span class="lb-chip">${esc(a.name)} <a href="#" data-m="renApp" data-id="${esc(a.id)}" title="Rename">✎</a> <a href="#" data-m="delApp" data-id="${esc(a.id)}" title="Remove">×</a></span>`).join('') || '<span class="mut">no applications listed</span>'}</div></div>`).join('')}
-      <div class="row"><button type="button" class="g" data-m="addInd">+ Add an industry</button></div>
-      <h4>Recent changes</h4>${hist.length ? '<ul class="lb-hist">' + hist.map(h => `<li><span class="mut">${esc(new Date(h.at).toLocaleString())}</span> · ${esc(h.by)} · ${esc(h.note)}</li>`).join('') + '</ul>' : '<p class="mut">No changes yet since the Excel sheets were loaded.</p>'}</div>`;
+  // ---------------------------------------------------------------- admin: Manage the Library (a pop-up with tabs) and small forms instead of prompt boxes
+  function askForm(title, fields, ok) {
+    return new Promise(res => {
+      let d = $('lbForm'); if (!d) { d = document.createElement('dialog'); d.id = 'lbForm'; d.className = 'lb-dlg'; document.body.appendChild(d); }
+      d.innerHTML = `<form method="dialog" class="lbf"><h3>${esc(title)}</h3>${fields.map(f => `<label>${esc(f.label)}${f.hint ? ` <small>${esc(f.hint)}</small>` : ''}<input name="${f.k}" value="${esc(f.value || '')}" placeholder="${esc(f.ph || '')}"${f.list ? ` list="lbl_${f.k}"` : ''} autocomplete="off"></label>${f.list ? `<datalist id="lbl_${f.k}">${f.list.map(x => `<option value="${esc(x)}">`).join('')}</datalist>` : ''}`).join('')}<div class="lbf-b"><button type="button" class="g" data-x>Cancel</button><button type="submit">${esc(ok || 'Save')}</button></div></form>`;
+      const f = d.querySelector('form'); let done = false; const fin = v => { if (done) return; done = true; if (d.open) d.close(); res(v); };
+      f.onsubmit = e => { e.preventDefault(); const v = {}; fields.forEach(x => (v[x.k] = f.elements[x.k].value.trim())); const miss = fields.find(x => x.req && !v[x.k]); if (miss) return f.elements[miss.k].focus(); fin(v); };
+      d.querySelector('[data-x]').onclick = () => fin(null); d.onclose = () => fin(null);
+      d.showModal(); const first = f.elements[fields[0].k]; first.focus(); first.select();
+    });
   }
-  function wireManage(box) {
-    box.querySelector('.lb-mg').onclick = async e => {
-      const a = e.target.closest('[data-m]'); if (!a) return; e.preventDefault();
-      const m = a.dataset.m, id = a.dataset.id, t = a.dataset.t, k = K(), ask = (msg, v) => { const r = prompt(msg, v || ''); return r == null ? '' : r.trim(); }, newId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5);
-      let note = '';
-      if (m === 'addItem') { const name = ask('Name of the new ' + kw(L.kind) + ':'); if (!name) return; const cat = ask('Category (for example ' + (k.items[0] ? k.items[0].cat : 'Torque Wrenches') + '):', k.items.length ? k.items[0].cat : ''); k.items.push({ id: newId(L.kind), cat: cat || 'Other', name, link: '', hsn: '', sku: ask('Code / SKU (optional):'), c: [], a: [] }); note = 'Added ' + kw(L.kind) + ' ' + name; }
-      else if (m === 'renTeam') { const n = ask('New name for the team:', t); if (!n || n === t) return; k.cols.forEach(c => { if (c.team === t) c.team = n; }); note = 'Renamed team ' + t + ' to ' + n; }
-      else if (m === 'addCountry') { const n = ask('Country to add to ' + t + ':'); if (!n) return; k.cols.push({ id: newId('c'), team: t, name: n }); note = 'Added ' + n + ' to ' + t; }
-      else if (m === 'renCol') { const c = k.cols.find(x => x.id === id), n = ask('New name:', c.name); if (!n || n === c.name) return; note = 'Renamed ' + c.name + ' to ' + n; c.name = n; }
-      else if (m === 'delCol') { const c = k.cols.find(x => x.id === id); if (!confirm('Remove ' + c.name + ' from ' + c.team + '? Every ' + kw(L.kind) + ' loses it.')) return; k.cols.splice(k.cols.indexOf(c), 1); k.items.forEach(i => (i.c = i.c.filter(x => x !== id))); note = 'Removed country ' + c.name + ' (' + c.team + ')'; }
-      else if (m === 'addTeam') { const n = ask('Name of the new team:'); if (!n) return; const c = ask('First country of ' + n + ':'); if (!c) return; k.cols.push({ id: newId('c'), team: n, name: c }); note = 'Added team ' + n + ' with ' + c; }
-      else if (m === 'renInd') { const n = ask('New name for the industry:', t); if (!n || n === t) return; k.apps.forEach(x => { if (x.industry === t) x.industry = n; }); note = 'Renamed industry ' + t + ' to ' + n; }
-      else if (m === 'addApp') { const n = ask('Application to add to ' + t + ':'); if (!n) return; k.apps.push({ id: newId('a'), industry: t, name: n }); note = 'Added application ' + n + ' to ' + t; }
-      else if (m === 'renApp') { const x = k.apps.find(y => y.id === id), n = ask('New name:', x.name); if (!n || n === x.name) return; note = 'Renamed application ' + x.name + ' to ' + n; x.name = n; }
-      else if (m === 'delApp') { const x = k.apps.find(y => y.id === id); if (!confirm('Remove the application "' + x.name + '"?')) return; k.apps.splice(k.apps.indexOf(x), 1); k.items.forEach(i => (i.a = i.a.filter(z => z !== id))); note = 'Removed application ' + x.name; }
-      else if (m === 'addInd') { const n = ask('Name of the new industry:'); if (!n) return; const ap = ask('First application in ' + n + ' (or leave empty):'); k.apps.push({ id: newId('a'), industry: n, name: ap || 'General (all ' + n + ')' }); note = 'Added industry ' + n; }
-      if (note && await persist(note)) draw();
-    };
+  function openManage() {
+    let d = $('lbMg'); if (!d) { d = document.createElement('dialog'); d.id = 'lbMg'; d.className = 'lb-dlg lb-mgd'; document.body.appendChild(d); d.addEventListener('click', e => { if (e.target === d) d.close(); }); }
+    mgDraw(); if (!d.open) d.showModal();
   }
+  function mgDraw() {
+    const d = $('lbMg'); if (!d) return;
+    const k = K(), hist = (L.lib.history || []).slice().reverse().slice(0, 40), tabs = [['teams', 'Teams & countries'], ['inds', 'Industries & applications'], ['hist', 'Recent changes']];
+    let main = '';
+    if (L.mtab === 'teams') {
+      main = `<p class="mg-help">Each team sells in a group of countries. Rename a team, or add / rename / remove its countries here. To change <i>which products</i> a team sells, click the product in the table.</p><div class="mg-grid">${teamsOf().map((t, i) => `<div class="mg-card"><div class="mg-ch"><span class="cv-dot" style="background:${TC[i % TC.length]}"></span><b>${esc(t)}</b><span class="mut">${colsOfTeam(t).length}</span><span class="grow"></span><button type="button" class="mg-ib" data-m="renTeam" data-t="${esc(t)}" title="Rename team">✎</button></div><div class="mg-chips">${colsOfTeam(t).map(c => `<span class="lb-chip">${esc(c.name)}<a href="#" data-m="renCol" data-id="${esc(c.id)}" title="Rename">✎</a><a href="#" data-m="delCol" data-id="${esc(c.id)}" title="Remove">×</a></span>`).join('')}</div><button type="button" class="mg-add" data-m="addCountry" data-t="${esc(t)}">+ Add country</button></div>`).join('')}<button type="button" class="mg-card mg-new" data-m="addTeam">+ Add a team</button></div>`;
+    } else if (L.mtab === 'inds') {
+      const inds = indsOf(); if (!L.mind || !inds.includes(L.mind)) L.mind = inds[0] || '';
+      const cnt = n => k.apps.filter(a => a.industry === n).length, q = lc(L.mq), apps = k.apps.filter(a => a.industry === L.mind && (!q || lc(a.name).includes(q)));
+      const used = id => k.items.filter(i => i.a.includes(id)).length;
+      main = `<div class="mg-two"><div class="mg-list">${inds.map(n => `<button type="button" class="${n === L.mind ? 'on' : ''}" data-m="pickInd" data-t="${esc(n)}"><span>${esc(n)}</span><small>${cnt(n)}</small></button>`).join('')}<button type="button" class="mg-add" data-m="addInd">+ Add an industry</button></div>
+        <div class="mg-pane"><div class="mg-ph"><b>${esc(L.mind)}</b><button type="button" class="mg-ib" data-m="renInd" data-t="${esc(L.mind)}" title="Rename industry">✎</button><span class="grow"></span><input type="search" id="mgQ" placeholder="Search applications…" value="${esc(L.mq)}"><button type="button" data-m="addApp" data-t="${esc(L.mind)}">+ Add application</button></div>
+        <div class="mg-apps">${apps.map(a => `<div class="mg-app"><span>${esc(a.name)}</span><small>${used(a.id)} ${kw(L.kind)}${used(a.id) === 1 ? '' : 's'}</small><button type="button" class="mg-ib" data-m="renApp" data-id="${esc(a.id)}" title="Rename">✎</button><button type="button" class="mg-ib x" data-m="delApp" data-id="${esc(a.id)}" title="Remove">×</button></div>`).join('') || '<p class="mut">No applications' + (q ? ' match your search' : ' yet') + '.</p>'}</div></div></div>`;
+    } else main = hist.length ? `<ul class="lb-hist">${hist.map(h => `<li><b>${esc(h.note)}</b><span class="mut">${esc(h.by)} · ${esc(new Date(h.at).toLocaleString())}</span></li>`).join('')}</ul>` : '<p class="mut">No changes yet.</p>';
+    d.innerHTML = `<div class="mg-top"><h2>Manage the Library</h2><div class="seg" id="mgKind"><button type="button" data-k="p" class="${L.kind === 'p' ? 'on' : ''}">Products</button><button type="button" data-k="s" class="${L.kind === 's' ? 'on' : ''}">Services</button></div><span class="grow"></span><button type="button" class="g" id="mgX">Close</button></div>
+      <div class="mg-tabs">${tabs.map(t => `<button type="button" data-tab="${t[0]}" class="${L.mtab === t[0] ? 'on' : ''}">${t[1]}</button>`).join('')}</div><div class="mg-main">${main}</div>`;
+    d.querySelector('#mgX').onclick = () => d.close();
+    d.querySelector('#mgKind').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.k !== L.kind) { L.kind = b.dataset.k; L.team = L.country = L.ind = L.cat = ''; L.teams.clear(); L.inds.clear(); L.mind = ''; draw(); mgDraw(); } };
+    d.querySelector('.mg-tabs').onclick = e => { const b = e.target.closest('[data-tab]'); if (b) { L.mtab = b.dataset.tab; mgDraw(); } };
+    const q = d.querySelector('#mgQ'); if (q) q.oninput = () => { L.mq = q.value; const p = q.selectionStart; mgDraw(); const n = $('mgQ'); n.focus(); n.setSelectionRange(p, p); };
+    d.querySelector('.mg-main').onclick = e => { const a = e.target.closest('[data-m]'); if (!a) return; e.preventDefault(); mgAct(a.dataset.m, a.dataset.id, a.dataset.t); };
+  }
+  async function mgAct(m, id, t) {
+    const k = K(), newId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); let note = '';
+    if (m === 'pickInd') { L.mind = t; L.mq = ''; return mgDraw(); }
+    if (m === 'addItem') { const cats = uniq(k.items.map(i => i.cat)); const v = await askForm('Add a ' + kw(L.kind), [{ k: 'name', label: 'Name', req: 1 }, { k: 'cat', label: 'Category', hint: '(pick one or type a new one)', list: cats, value: cats[0] || '', req: 1 }, { k: 'sku', label: 'Code / SKU', hint: '(optional)' }], 'Add'); if (!v) return; const it = { id: newId(L.kind), cat: v.cat, name: v.name, link: '', hsn: '', sku: v.sku, c: [], a: [] }; k.items.push(it); note = 'Added ' + kw(L.kind) + ' ' + v.name; if (await persist(note)) { draw(); openItem(it.id); } return; }
+    else if (m === 'renTeam') { const v = await askForm('Rename team', [{ k: 'n', label: 'Team name', value: t, req: 1 }]); if (!v || v.n === t) return; k.cols.forEach(c => { if (c.team === t) c.team = v.n; }); note = 'Renamed team ' + t + ' to ' + v.n; }
+    else if (m === 'addCountry') { const v = await askForm('Add a country to ' + t, [{ k: 'n', label: 'Country', req: 1 }], 'Add'); if (!v) return; k.cols.push({ id: newId('c'), team: t, name: v.n }); note = 'Added ' + v.n + ' to ' + t; }
+    else if (m === 'renCol') { const c = k.cols.find(x => x.id === id), v = await askForm('Rename country', [{ k: 'n', label: 'Country', value: c.name, req: 1 }]); if (!v || v.n === c.name) return; note = 'Renamed ' + c.name + ' to ' + v.n; c.name = v.n; }
+    else if (m === 'delCol') { const c = k.cols.find(x => x.id === id); if (!confirm('Remove ' + c.name + ' from ' + c.team + '? Every ' + kw(L.kind) + ' loses it.')) return; k.cols.splice(k.cols.indexOf(c), 1); k.items.forEach(i => (i.c = i.c.filter(x => x !== id))); note = 'Removed country ' + c.name + ' (' + c.team + ')'; }
+    else if (m === 'addTeam') { const v = await askForm('Add a team', [{ k: 'n', label: 'Team name', req: 1 }, { k: 'c', label: 'First country', req: 1 }], 'Add'); if (!v) return; k.cols.push({ id: newId('c'), team: v.n, name: v.c }); note = 'Added team ' + v.n + ' with ' + v.c; }
+    else if (m === 'renInd') { const v = await askForm('Rename industry', [{ k: 'n', label: 'Industry', value: t, req: 1 }]); if (!v || v.n === t) return; k.apps.forEach(x => { if (x.industry === t) x.industry = v.n; }); L.mind = v.n; note = 'Renamed industry ' + t + ' to ' + v.n; }
+    else if (m === 'addApp') { const v = await askForm('Add an application to ' + t, [{ k: 'n', label: 'Application', req: 1 }], 'Add'); if (!v) return; k.apps.push({ id: newId('a'), industry: t, name: v.n }); note = 'Added application ' + v.n + ' to ' + t; }
+    else if (m === 'renApp') { const x = k.apps.find(y => y.id === id), v = await askForm('Rename application', [{ k: 'n', label: 'Application', value: x.name, req: 1 }]); if (!v || v.n === x.name) return; note = 'Renamed application ' + x.name + ' to ' + v.n; x.name = v.n; }
+    else if (m === 'delApp') { const x = k.apps.find(y => y.id === id); if (!confirm('Remove the application "' + x.name + '"? ' + kw(L.kind) + 's lose this link.')) return; k.apps.splice(k.apps.indexOf(x), 1); k.items.forEach(i => (i.a = i.a.filter(z => z !== id))); note = 'Removed application ' + x.name; }
+    else if (m === 'addInd') { const v = await askForm('Add an industry', [{ k: 'n', label: 'Industry', req: 1 }, { k: 'a', label: 'First application', hint: '(optional)' }], 'Add'); if (!v) return; k.apps.push({ id: newId('a'), industry: v.n, name: v.a || 'General (all ' + v.n + ')' }); L.mind = v.n; note = 'Added industry ' + v.n; }
+    if (note && await persist(note)) { draw(); mgDraw(); }
+  }
+
 })();
