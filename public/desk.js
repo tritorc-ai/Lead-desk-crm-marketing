@@ -230,31 +230,41 @@ function deskCountries() {
 // Meta Leads: leads that came from Facebook / Instagram lead ads (Source = "Meta Ads Form fill up"), kept one click away at the top of the page.
 const META_V = 'Meta Ads Form fill up'; let META_CFG = null;
 // the "Meta Leads" tab between Leads and Leaderboard: the Leads page with the Source filter set to Meta
-function metaOnly() { const s = S.f.Source; return !!(s && s.size === 1 && s.has(META_V)); }
+let META_VIEW = false; // true while the Meta Leads tab is open
+function metaSplit(l) { return (l.Source === META_V) !== META_VIEW; } // Leads tab hides Meta leads; Meta Leads tab shows only them
 function deskTabClick(t) {
-  if (t === 'meta') { if (!metaOnly()) { S.f.Source = new Set([META_V]); if (S.tab === 'grid') filtersChanged(); } if (S.tab !== 'grid') showTab('grid'); deskMetaTab(); return true; }
-  if (t === 'grid' && metaOnly()) { delete S.f.Source; if (S.tab === 'grid') { filtersChanged(); deskMetaTab(); return true; } }
+  if (t === 'meta') { META_VIEW = true; if (S.tab === 'grid') { filtersChanged(); deskMetaTab(); } else showTab('grid'); return true; }
+  if (t === 'grid' && META_VIEW) { META_VIEW = false; if (S.tab === 'grid') { filtersChanged(); deskMetaTab(); return true; } }
   return false;
 }
 function deskMetaTab() {
   const bt = $('metaTab'); if (!bt || !S.user) return; let n = 0; S.L.forEach(l => { if (l.Source === META_V) n++; });
-  bt.hidden = !n && S.tab !== 'meta'; $('tabMeta').textContent = nf(n);
-  const on = S.tab === 'grid' && metaOnly(); bt.classList.toggle('on', on); const g = document.querySelector('#tabs [data-t="grid"]'); if (g && on) g.classList.remove('on');
+  bt.hidden = !n && !META_VIEW && !['admin', 'marketing'].includes(S.user.role); $('tabMeta').textContent = nf(n);
+  const on = S.tab === 'grid' && META_VIEW; bt.classList.toggle('on', on); const g = document.querySelector('#tabs [data-t="grid"]'); if (g && on) g.classList.remove('on');
 }
 function deskSrc() {
   const el = $('dkSrc'); if (!el || !S.user) return;
   deskMetaTab();
   if (META_CFG === null) { META_CFG = false; api('/api/meta/status').then(r => { META_CFG = !!(r && r.configured); deskSrc(); }).catch(() => {}); }
-  let all = 0, meta = 0; S.L.forEach(l => { if (!pass(l, 'Source')) return; all++; if (l.Source === META_V) meta++; });
-  const sel = S.f.Source || new Set(), on = sel.size === 1 && sel.has(META_V), can = ['admin', 'marketing'].includes(S.user.role);
-  if (!meta && !can && !on) { el.innerHTML = ''; return; }
-  el.innerHTML = '<span class="mut src-l">Source</span>' + `<button type="button" data-src="" class="${sel.size ? '' : 'on'}" aria-pressed="${!sel.size}">All leads<b>${nf(all)}</b></button><button type="button" data-src="${META_V}" class="${on ? 'on' : ''}" aria-pressed="${on}" title="Leads that came from Facebook / Instagram lead ads">Meta Leads<b>${nf(meta)}</b></button>` +
-    (can ? '<button type="button" data-metaimp class="src-act" title="Add the leads file you downloaded from Meta (CSV or Excel). Leads already in the CRM are skipped.">⇪ Import Meta file</button>' + (META_CFG ? '<button type="button" data-metasync class="src-act" title="Fetch new leads from Meta now">↻ Sync now</button>' : '') : '');
+  const can = ['admin', 'marketing'].includes(S.user.role);
+  if (!can || !META_VIEW) { el.innerHTML = ''; return; }
+  el.innerHTML = '<span class="mut src-l">Meta Leads</span>' +
+    (can ? '<button type="button" data-metaimp class="src-act" title="Add the leads file you downloaded from Meta (CSV or Excel). Leads already in the CRM are skipped.">⇪ Import Meta file</button><button type="button" data-metainfo class="src-i" aria-label="How to import Meta leads" title="How to import Meta leads">i</button>' + (META_CFG ? '<button type="button" data-metasync class="src-act" title="Fetch new leads from Meta now">↻ Sync now</button>' : '') : '');
 }
 async function metaDone(p) { try { const r = await p; toast('Meta leads: ' + r.added + ' added' + (r.updated ? ', ' + r.updated + ' filled in with more details' : '') + (r.skipped ? ', ' + r.skipped + ' already there or empty' : '') + '.', r.added || r.updated ? 'ok' : 'warn'); if (r.added || r.updated) setTimeout(() => location.reload(), 1400); } catch (e) { toast(e.message || 'Meta import failed', 'warn'); } }
 function metaClick(e) {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.src !== undefined) return setOne('Source', b.dataset.src);
+  if (b.hasAttribute('data-metainfo')) return popover(b, el => {
+    el.style.width = 'min(360px, 92vw)';
+    el.innerHTML = '<div class="meta-help"><b>Bring Meta leads in</b>' +
+      '<p class="mut">Download from Meta, then add the file here.</p>' +
+      '<ol><li>Open <b>Meta Business Suite</b> &rarr; <b>Lead ads forms</b>.</li>' +
+      '<li>Click <b>Download</b> next to a form, choose <b>Download by date range</b>, then <b>CSV</b>. Do this for each form that has leads.</li>' +
+      '<li>Optional: in <b>Leads Centre</b>, click <b>Download</b> for the full list of names and phones.</li>' +
+      '<li>Come back here, click <b>Import Meta file</b> and pick the file. Add them one at a time.</li></ol>' +
+      '<p class="mut">Safe to repeat: leads already here are skipped and only get missing details filled in. Nothing you typed is changed. Meta keeps lead details for 90 days only.</p></div>';
+  });
   if (b.hasAttribute('data-metasync')) { b.disabled = true; b.textContent = 'Syncing…'; return metaDone(api('/api/meta/sync', 'POST', {}).finally(() => deskSrc())); }
   if (b.hasAttribute('data-metaimp')) {
     const f = document.createElement('input'); f.type = 'file'; f.accept = '.csv,.xlsx,.xls'; f.onchange = () => { const file = f.files[0]; if (!file) return; metaDone(fetch('/api/meta/import', { method: 'POST', headers: { 'x-token': S.tok, 'Content-Type': 'application/octet-stream' }, body: file }).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Import failed'); return j; })); }; f.click();
@@ -342,7 +352,7 @@ function deskKpis(rows) {
       t('k-pink', 'Lost', 'lost', 'order lost') + t('k-peach', 'Rejected', 'rej', 'rejected / junk') + t('k-blue', 'Other', 'oth', 'closed, not ongoing');
   }
   $('dkKpiAll').textContent = KPX_KEYS.every(x => KPX.has(x)) ? 'Collapse all' : 'Expand all'; if (window.placeKpiBar) placeKpiBar();
-  const tn = $('tabN'); if (tn) tn.textContent = nf(n);
+  const tn = $('tabN'); if (tn) { let c = n; if (META_VIEW) { META_VIEW = false; c = S.L.filter(l => pass(l)).length; META_VIEW = true; } tn.textContent = nf(c); } // the Leads count never includes Meta leads
 }
 function optList(id, label, allLab, F) {
   const el = $(id), cnt = {}; S.L.forEach(l => { if (pass(l, F)) { const v = F === 'brevo' ? brevoLabel(l) : l[F] || ''; if (v) cnt[v] = (cnt[v] || 0) + 1; } });

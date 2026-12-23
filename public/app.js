@@ -223,6 +223,7 @@ function pass(l, skip, rep) {
   }
   if (!rep) { if (S.from && l.Date < S.from) return false; if (S.to && l.Date > S.to) return false; }
   if (S.q && !hay(l).includes(S.q)) return false;
+  if (!rep && window.metaSplit && metaSplit(l)) return false; // Meta leads live on their own tab
   return true;
 }
 const view = rep => S.L.filter(l => pass(l, null, rep));
