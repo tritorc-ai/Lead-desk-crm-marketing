@@ -256,7 +256,7 @@ function metaClick(e) {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.src !== undefined) return setOne('Source', b.dataset.src);
   if (b.hasAttribute('data-metainfo')) return popover(b, el => {
-    el.style.width = 'min(360px, 92vw)';
+    el.style.width = 'min(380px, 92vw)'; el.style.maxWidth = '92vw'; el.style.maxHeight = '88vh';
     el.innerHTML = '<div class="meta-help"><b>Bring Meta leads in</b>' +
       '<p class="mut">Download from Meta, then add the file here.</p>' +
       '<ol><li>Open <b>Meta Business Suite</b> &rarr; <b>Lead ads forms</b>.</li>' +

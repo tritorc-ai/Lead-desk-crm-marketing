@@ -761,3 +761,4 @@ dialog.lbdlg .lbav,dialog.lbdlg .lbav img,dialog.lbdlg .lbav>span{width:84px;hei
 
 #dkSrc:not(:empty){display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:#fff;border:1px solid #e6e8f0;border-radius:14px;padding:10px 14px;margin:10px 0 14px}#dkSrc .src-l{margin:0 6px 0 0;font-size:13px}#dkSrc .src-l b{font-size:14px}#dkSrc .src-act{margin:0}#dkSrc .src-i{margin:0}
 .meta-help .mh-files{margin:8px 0;padding:8px 10px;background:#f4f5fb;border-radius:10px}.meta-help .mh-files ul{margin:4px 0 6px 16px;padding:0}.meta-help .mh-files li{margin:3px 0}.meta-help code{font-size:12px;background:#fff;border:1px solid #e3e6ef;border-radius:5px;padding:0 4px;word-break:break-all}
+.meta-help{overflow-y:auto;min-height:0;flex:1 1 auto}
