@@ -22,6 +22,7 @@
   const colsOf = (D, t) => D.cols.filter(c => c.team === t);
   const soldCols = (D, it) => { const s = new Set(it.c); return D.cols.filter(c => s.has(c.id)); };
   const display = it => it.name.trim() + (it.sku ? ' (' + it.sku + ')' : '');
+  const isGen = n => /^across all industries$/i.test(String(n || '').trim());
   const short = t => t.replace(/ Team$/, '');
 
   function parse(D, q) {
@@ -130,7 +131,7 @@
     };
     const sortBy = (arr, fn, second) => arr.sort((x, y) => dir * (fn(x) - fn(y)) || (second ? -(second(x) - second(y)) : 0));
     if (/industr|sector|applic/.test(ql)) {
-      const inds = uniq(D.apps.map(a => a.industry)).map(n => { const ids = new Set(D.apps.filter(a => a.industry === n).map(a => a.id)); return [n, D.items.filter(i => i.a.some(x => ids.has(x))).length, D.apps.filter(a => a.industry === n && !/^General \(/.test(a.name)).length]; });
+      const inds = uniq(D.apps.map(a => a.industry)).filter(n => !isGen(n)).map(n => { const ids = new Set(D.apps.filter(a => a.industry === n).map(a => a.id)); return [n, D.items.filter(i => i.a.some(x => ids.has(x))).length, D.apps.filter(a => a.industry === n && !/^General \(/.test(a.name)).length]; });
       const l = sortBy(low ? inds.filter(r => r[1] > 0) : inds, r => r[1], r => r[2]);
       return rows('Industries with the ' + word + ' ' + D.label + 's linked:', l, r => plural(r[1], D.label) + ' · ' + plural(r[2], 'application'));
     }
@@ -188,7 +189,7 @@
       return out.join('\n');
     }
     if (/industr|application|sector/.test(ql) && items && items.length && !P.teams.length && !P.countries.length) {
-      items.slice(0, 8).forEach(it => { const inds = uniq(it.a.map(id => (D.apps.find(a => a.id === id) || {}).industry).filter(Boolean)); out.push('- **' + display(it) + '**: ' + (inds.length ? 'used in ' + join(inds) + '.' : 'no industry is linked in the Library yet.')); });
+      items.slice(0, 8).forEach(it => { const all = uniq(it.a.map(id => (D.apps.find(a => a.id === id) || {}).industry).filter(Boolean)), inds = all.filter(n => !isGen(n)); out.push('- **' + display(it) + '**: ' + (inds.length ? 'used in ' + join(inds) + (all.some(isGen) ? ', and for general use across all industries' : '') + '.' : all.length ? 'general use across all industries.' : 'no industry is linked in the Library yet.')); });
       return out.join('\n');
     }
 
@@ -239,9 +240,10 @@
 
     // overview: which industries / categories do we have
     if (/industr|sector/.test(ql) && !P.inds.length && !P.rest.length) {
-      const names = uniq(D.apps.map(a => a.industry));
+      const names = uniq(D.apps.map(a => a.industry)).filter(n => !isGen(n)), gen = D.apps.filter(a => isGen(a.industry)).length;
       out.push('The Library has ' + names.length + ' industries:');
       names.forEach(n => { const ap = D.apps.filter(a => a.industry === n && !/^General \(/.test(a.name)), ids = new Set(D.apps.filter(a => a.industry === n).map(a => a.id)); out.push('- **' + n + '**'); out.push('  - ' + plural(ap.length, 'application') + ' · ' + plural(D.items.filter(i => i.a.some(x => ids.has(x))).length, D.label) + ' linked'); });
+      if (gen) out.push('(Plus ' + plural(gen, 'general application') + ' used across all industries - not counted as an industry.)');
       out.push('Ask about one, for example: "What do we sell to ' + names[0] + '?"'); return out.join('\n');
     }
     if (/categor|kinds? of|types? of/.test(ql) && !P.rest.length) {

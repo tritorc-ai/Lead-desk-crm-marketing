@@ -28,13 +28,15 @@
   const soldCols = it => { const s = new Set(it.c); return K().cols.filter(c => s.has(c.id)); };
   let _ids = null; const indIds = () => _ids || (_ids = new Set(K().apps.filter(a => L.inds.has(a.industry)).map(a => a.id)));
   let _am = null; const appText = () => _am || (_am = new Map(K().apps.map(a => [a.id, lc(a.industry + ' ' + a.name)])));
+  const _hay = new WeakMap(); // search text per product, rebuilt only when that product changes
   const matches = it => {
     if (L.cat && it.cat !== L.cat) return false;
     if (L.teams.size && !K().cols.some(c => L.teams.has(c.team) && it.c.includes(c.id))) return false;
     if (L.inds.size) { const ids = indIds(); if (!it.a.some(a => ids.has(a))) return false; }
     const toks = lc(L.q).split(/\s+/).filter(Boolean); if (!toks.length) return true;
-    const am = appText(), hay = lc(it.cat + ' ' + it.name + ' ' + (it.sku || '') + ' ' + (it.hsn || '')) + ' ' + soldCols(it).map(c => lc(c.name + ' ' + c.team)).join(' ') + ' ' + it.a.map(id => am.get(id) || '').join(' ');
-    return toks.every(t => hay.includes(t));
+    const sig = it.name + '|' + it.cat + '|' + (it.sku || '') + '|' + (it.hsn || '') + '|' + it.c.join(',') + '|' + it.a.join(','); let h = _hay.get(it);
+    if (!h || h.sig !== sig) { const am = appText(); h = { sig, hay: lc(it.cat + ' ' + it.name + ' ' + (it.sku || '') + ' ' + (it.hsn || '')) + ' ' + soldCols(it).map(c => lc(c.name + ' ' + c.team)).join(' ') + ' ' + it.a.map(id => am.get(id) || '').join(' ') }; _hay.set(it, h); }
+    return toks.every(t => h.hay.includes(t));
   };
   const chip = (t, cls) => `<span class="lb-chip ${cls || ''}">${esc(t)}</span>`;
   function teamChips(it) {
@@ -44,15 +46,18 @@
   }
   function groupByCat(items) { const m = new Map(); items.forEach(i => { if (!m.has(i.cat)) m.set(i.cat, []); m.get(i.cat).push(i); }); return m; }
   let _amap = null; const appMap = () => _amap || (_amap = new Map(K().apps.map(a => [a.id, a])));
-  const indNames = it => uniq(it.a.map(id => (appMap().get(id) || {}).industry).filter(Boolean));
+  const isGen = n => /^across all industries$/i.test(String(n || '').trim());
+  const allInds = it => uniq(it.a.map(id => (appMap().get(id) || {}).industry).filter(Boolean));
+  const indNames = it => allInds(it).filter(n => !isGen(n)); // real industries only: 'Across All Industries' is general use, not an industry
+  const genTag = it => allInds(it).some(isGen) ? '<div class="ind-gen">+ general use in every industry</div>' : '';
   function indCells(it, excl) {
     const all = indNames(it), ind = excl ? all.filter(x => x !== excl) : all;
-    return `<td class="num">${all.length || '<span class="mut">–</span>'}</td><td class="cv-ind">${ind.length ? ind.map((x, n) => `<div class="ind-i${n > 2 ? ' x' : ''}">${esc(x)}</div>`).join('') + (ind.length > 3 ? `<a href="#" class="ind-more"><span class="m1">+${ind.length - 3} more ▾</span><span class="m2">Show less ▴</span></a>` : '') : '<span class="mut">–</span>'}</td>`;
+    return `<td class="num">${ind.length || '<span class="mut">–</span>'}</td><td class="cv-ind">${ind.length ? ind.map((x, n) => `<div class="ind-i${n > 2 ? ' x' : ''}">${esc(x)}</div>`).join('') + (ind.length > 3 ? `<a href="#" class="ind-more"><span class="m1">+${ind.length - 3} more ▾</span><span class="m2">Show less ▴</span></a>` : '') : '<span class="mut">–</span>'}${genTag(it)}</td>`;
   }
   function itemTable(items, only, excl) { // only = set of column ids to show instead of team chips
     if (!items.length) return '<div class="dk-empty">Nothing matches.</div>';
     const showInd = K().items.some(i => i.a.length);
-    let h = '<div class="tscroll" style="max-height:none"><table class="tbl lbtbl"><thead><tr><th>' + (L.kind === 'p' ? 'Product' : 'Service') + '</th><th>Code</th><th>' + (only ? 'Where (countries)' : 'Teams selling it (countries sold / countries in the team)') + '</th>' + (showInd ? '<th class="num">No. of industries</th><th>' + (excl ? 'Also sold in (other industries)' : 'Industries') + '</th>' : '') + '</tr></thead><tbody>';
+    let h = '<div class="tscroll" style="max-height:none"><table class="tbl lbtbl"><thead><tr><th>' + (L.kind === 'p' ? 'Product' : 'Service') + '</th><th>Code</th><th>' + (only ? 'Where (countries)' : 'Teams selling it (countries sold / countries in the team)') + '</th>' + (showInd ? '<th class="num">' + (excl ? 'No. of other industries' : 'No. of industries') + '</th><th>' + (excl ? 'Also sold in (other industries)' : 'Industries') + '</th>' : '') + '</tr></thead><tbody>';
     for (const [cat, list] of groupByCat(items)) {
       h += `<tr class="lbcat"><td colspan="6">${esc(cat || 'Other')} <span class="mut">${list.length}</span></td></tr>`;
       list.forEach(it => { h += `<tr data-id="${esc(it.id)}"><td><a href="#" class="nm" data-open>${esc(it.name)}</a></td><td>${esc(it.sku || '')}</td><td>${only ? soldCols(it).filter(c => only.has(c.id)).map(c => chip(c.name)).join('') : teamChips(it)}</td>${showInd ? indCells(it, excl) : ''}</tr>`; });
@@ -66,6 +71,7 @@
     if (!items.length) return '<div class="dk-empty">Nothing matches.</div>';
     const dot = t => `<span class="cv-dot" style="background:${TC[allTeams.indexOf(t) % TC.length]}"></span>${esc(t.replace(/ Team$/, ''))}`;
     const showInd = items.some(i => i.a.length), indOf = it => uniq(it.a.map(id => (K().apps.find(a => a.id === id) || {}).industry).filter(Boolean));
+    const indReal = it => indOf(it).filter(n => !isGen(n));
     let h = '';
     for (const [cat, list] of groupByCat(items)) {
       const none = list.every(it => !it.c.length), open = !L.shut.has(cat);
@@ -81,7 +87,7 @@
             h += it.c.length ? `<td class="cv-hv" data-lbtip="${esc(tip)}" data-tp="${esc(it.id)}" data-tt="${esc(t)}"><div class="cv-cell"><div class="cv-n">${n} / ${cs.length}</div><div class="cv-bar"><i style="width:${pc}%;background:${TC[i % TC.length]}"></i></div><div class="cv-p">${pc}%</div></div></td>` : '<td class="cv-ns">⊘ Not Sold</td>';
           });
           h += `<td class="cv-hv" data-lbtip="${esc(JSON.stringify({ k: 'cov', hit, total: teams.length, by: teams.filter(t => colsOfTeam(t).some(c => s.has(c.id))).map(t => t.replace(/ Team$/, '')), no: teams.filter(t => !colsOfTeam(t).some(c => s.has(c.id))).map(t => t.replace(/ Team$/, '')) }))}"><span class="cv-pill ${hit ? '' : 'zero'}">${hit} / ${teams.length} teams</span></td>`;
-          if (showInd) { let ind = indOf(it); if (L.inds.size) ind = ind.filter(x => L.inds.has(x)); h += `<td class="cv-ind">${ind.length ? ind.map((x, n) => `<div class="ind-i${n > 2 ? ' x' : ''}">${esc(x)}</div>`).join('') + (ind.length > 3 ? `<a href="#" class="ind-more"><span class="m1">+${ind.length - 3} more ▾</span><span class="m2">Show less ▴</span></a>` : '') : '<span class="mut">–</span>'}</td>`; }
+          if (showInd) { let ind = indReal(it); if (L.inds.size) ind = ind.filter(x => L.inds.has(x)); h += `<td class="cv-ind">${ind.length ? ind.map((x, n) => `<div class="ind-i${n > 2 ? ' x' : ''}">${esc(x)}</div>`).join('') + (ind.length > 3 ? `<a href="#" class="ind-more"><span class="m1">+${ind.length - 3} more ▾</span><span class="m2">Show less ▴</span></a>` : '') : '<span class="mut">–</span>'}${indOf(it).some(isGen) ? '<div class="ind-gen">+ general use in every industry</div>' : ''}</td>`; }
           h += '</tr>';
         });
         h += '</tbody></table></div>';
@@ -189,7 +195,7 @@
   function wire(box) {
     box.querySelector('#lbKind').onclick = e => { const b = e.target.closest('button'); if (b) { L.kind = b.dataset.k; L.team = L.country = L.ind = L.cat = ''; L.teams.clear(); L.inds.clear(); L.mind = ''; draw(); } };
     box.querySelector('#lbView').onclick = e => { const b = e.target.closest('button'); if (b) { L.view = b.dataset.v; draw(); } };
-    const q = box.querySelector('#lbQ'); q.oninput = () => { clearTimeout(L.qt); L.qt = setTimeout(() => { L.q = q.value; const p = q.selectionStart; draw(); const n = $('lbQ'); n.focus(); n.setSelectionRange(p, p); }, 250); };
+    const q = box.querySelector('#lbQ'); q.oninput = () => { clearTimeout(L.qt); L.qt = setTimeout(() => { const v = q.value, p = q.selectionStart; L.q = v; draw(); const n = $('lbQ'); n.focus(); if (n.value !== v) n.value = v; n.setSelectionRange(p, p); }, 400); };
     box.querySelector('#lbCat').onchange = e => { L.cat = e.target.value; draw(); };
     const fl = box.querySelector('.lb-flt');
     fl.onclick = e => {
