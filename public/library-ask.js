@@ -139,7 +139,7 @@
         const apps = D.apps.filter(a => a.industry === n && !/^General \(/.test(a.name)), ids = new Set(D.apps.filter(a => a.industry === n).map(a => a.id)), list = D.items.filter(i => i.a.some(a => ids.has(a)));
         out.push('**' + n + '**');
         if (apps.length) { out.push('- Applications listed (' + apps.length + '):'); apps.slice(0, 40).forEach(a => out.push('  - ' + a.name)); if (apps.length > 40) out.push('  - …and ' + (apps.length - 40) + ' more'); } else out.push('- No specific applications listed.');
-        out.push(list.length ? '- ' + plural(list.length, D.label) + ' linked to this industry:' : '- No ' + D.label + ' is linked to ' + n + ' in the Library yet. An admin can link them on each ' + D.label + '.');
+        out.push(list.length ? plural(list.length, D.label) + ' linked to this industry:' : '- No ' + D.label + ' is linked to ' + n + ' in the Library yet. An admin can link them on each ' + D.label + '.');
         if (list.length) out.push(...listItems(list, 25));
       });
       return out.join('\n');

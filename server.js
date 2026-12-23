@@ -121,6 +121,20 @@ process.on('exit', () => { try { dirty.add('sessions'); flush(); } catch (e) { /
 process.on('uncaughtException', e => { console.error('Unexpected error (the CRM keeps running):', e && e.stack || e); try { flush(); } catch (e2) { /* ignore */ } });
 // Library (who sells what and where): first start copies seed-library.json (from the Excel sheets); after that only an admin changes it
 if (!store.library) { try { store.library = JSON.parse(fs.readFileSync(path.join(ROOT, 'seed-library.json'), 'utf8')); save('library'); } catch (e) { store.library = { v: 1, pcols: [], scols: [], papps: [], sapps: [], products: [], services: [], erp: { products: [], services: [] }, history: [] }; } }
+// One-time upgrade of an existing Library: industries / applications from the Applications Catalogue (seed-library.json, industryImport 1).
+// Done only if nobody has linked industries by hand yet; countries, products and every other edit are kept.
+try {
+  const sd = JSON.parse(fs.readFileSync(path.join(ROOT, 'seed-library.json'), 'utf8')), lib = store.library;
+  if (sd.industryImport && lib.industryImport !== sd.industryImport && !(lib.products || []).some(x => x.a && x.a.length)) {
+    const pm = new Map(sd.products.map(x => [x.id, x.a])), sm = new Map(sd.services.map(x => [x.id, x.a]));
+    lib.papps = sd.papps; lib.sapps = sd.sapps;
+    (lib.products || []).forEach(x => { x.a = (pm.get(x.id) || []).slice(); });
+    (lib.services || []).forEach(x => { x.a = (sm.get(x.id) || []).slice(); });
+    lib.industryImport = sd.industryImport; lib.updated = new Date().toISOString(); lib.updatedBy = 'System';
+    lib.history = (lib.history || []).concat([{ at: lib.updated, by: 'System', note: 'Industries and applications loaded from the Applications Catalogue' }]).slice(-500);
+    save('library'); console.log('Library: industries and applications loaded from the catalogue');
+  }
+} catch (e) { console.error('Library industry upgrade skipped:', e.message); }
 process.on('unhandledRejection', e => console.error('Unexpected error (the CRM keeps running):', e && e.stack || e));
 
 // one dated backup per day, keep the newest 30
@@ -593,7 +607,7 @@ async function api(req, res, url) {
     const j = await json(), n = j.library || {};
     if (j.base && store.library.updated && j.base !== store.library.updated) throw err(409, 'Someone else changed the Library meanwhile - reload and try again');
     for (const k of ['pcols', 'scols', 'papps', 'sapps', 'products', 'services']) if (!Array.isArray(n[k])) throw err(400, 'The Library data is not complete (' + k + ')');
-    const lib = { v: 1, pcols: n.pcols, scols: n.scols, papps: n.papps, sapps: n.sapps, products: n.products, services: n.services, erp: n.erp || store.library.erp || { products: [], services: [] } };
+    const lib = { v: store.library.v || 1, industryImport: store.library.industryImport, pcols: n.pcols, scols: n.scols, papps: n.papps, sapps: n.sapps, products: n.products, services: n.services, erp: n.erp || store.library.erp || { products: [], services: [] } };
     lib.updated = new Date().toISOString(); lib.updatedBy = u.name || u.id;
     lib.history = (store.library.history || []).concat([{ at: lib.updated, by: u.name || u.id, note: String(j.note || 'Edited').slice(0, 300) }]).slice(-500);
     store.library = lib; save('library'); return send(req, res, 200, lib);

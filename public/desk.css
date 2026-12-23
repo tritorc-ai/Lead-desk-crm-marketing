@@ -688,3 +688,4 @@ dialog.lbdlg .lbav,dialog.lbdlg .lbav img,dialog.lbdlg .lbav>span{width:84px;hei
 
 #libAskGrip{position:absolute;left:-5px;top:0;bottom:0;width:11px;cursor:ew-resize;z-index:2}#libAskGrip:hover,#libAskGrip:active{background:linear-gradient(90deg,transparent 4px,#6366f1 4px,#6366f1 7px,transparent 7px)}#libAskPanel .lb-more{color:#4f46e5;font-weight:600;text-decoration:underline;cursor:pointer}#libAskPanel .ak-a{max-width:100%}
 #libAskGrip{left:-7px;width:14px;display:flex;align-items:center;justify-content:center}#libAskGrip i{display:block;width:6px;height:56px;border-radius:4px;background:#94a3b8;border:1px solid #fff;box-shadow:0 0 0 1px #cbd5e1}#libAskGrip:hover i{background:#6366f1}
+.cv-t td.cv-ind{font-size:12px;color:#334155;min-width:150px;max-width:220px}

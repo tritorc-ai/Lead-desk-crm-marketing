@@ -55,12 +55,13 @@
     const items = K().items.filter(matches), teams = teamsOf(), cols = K().cols;
     if (!items.length) return '<div class="dk-empty">Nothing matches.</div>';
     const dot = (t, i) => `<span class="cv-dot" style="background:${TC[i % TC.length]}"></span>${esc(t.replace(/ Team$/, ''))}`;
+    const showInd = items.some(i => i.a.length), indOf = it => uniq(it.a.map(id => (K().apps.find(a => a.id === id) || {}).industry).filter(Boolean));
     let h = '';
     for (const [cat, list] of groupByCat(items)) {
       const none = list.every(it => !it.c.length), open = !L.shut.has(cat);
       h += `<div class="cv-cat"><div class="cv-ch ${none ? 'none' : ''}" data-cat="${esc(cat)}">${none ? '<span class="cv-ic">⊘</span>' : ''}<b>${esc(cat || 'Other')}</b> <span class="mut">(${list.length} ${kw(L.kind)}${list.length === 1 ? '' : 's'})</span><span class="cv-car">${open ? '▴' : '▾'}</span></div>`;
       if (open) {
-        h += `<div class="tscroll" style="max-height:none"><table class="cv-t"><thead><tr><th>${L.kind === 'p' ? 'Product' : 'Service'}</th><th>Code</th>${teams.map((t, i) => `<th>${dot(t, i)}</th>`).join('')}<th>Total coverage</th></tr></thead><tbody>`;
+        h += `<div class="tscroll" style="max-height:none"><table class="cv-t"><thead><tr><th>${L.kind === 'p' ? 'Product' : 'Service'}</th><th>Code</th>${teams.map((t, i) => `<th>${dot(t, i)}</th>`).join('')}<th>Total coverage</th>${showInd ? '<th>Industries</th>' : ''}</tr></thead><tbody>`;
         list.forEach(it => {
           const s = new Set(it.c), hit = teams.filter(t => colsOfTeam(t).some(c => s.has(c.id))).length;
           h += `<tr data-id="${esc(it.id)}"><td><a href="#" class="nm" data-open>${esc(it.name)}</a></td><td>${esc(it.sku || '–')}</td>`;
@@ -68,7 +69,9 @@
             const cs = colsOfTeam(t), n = cs.filter(c => s.has(c.id)).length, pc = cs.length ? Math.round(n * 100 / cs.length) : 0;
             h += it.c.length ? `<td><div class="cv-cell"><div class="cv-n">${n} / ${cs.length}</div><div class="cv-bar"><i style="width:${pc}%;background:${TC[i % TC.length]}"></i></div><div class="cv-p">${pc}%</div></div></td>` : '<td class="cv-ns">⊘ Not Sold</td>';
           });
-          h += `<td><span class="cv-pill ${hit ? '' : 'zero'}">${hit} / ${teams.length} teams</span></td></tr>`;
+          h += `<td><span class="cv-pill ${hit ? '' : 'zero'}">${hit} / ${teams.length} teams</span></td>`;
+          if (showInd) { const ind = indOf(it); h += `<td class="cv-ind" title="${esc(ind.join(', '))}">${ind.length ? esc(ind.slice(0, 2).join(', ')) + (ind.length > 2 ? ` <span class="mut">+${ind.length - 2} more</span>` : '') : '<span class="mut">–</span>'}</td>`; }
+          h += '</tr>';
         });
         h += '</tbody></table></div>';
       }
