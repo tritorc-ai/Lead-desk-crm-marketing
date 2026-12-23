@@ -752,3 +752,6 @@ dialog.lbdlg .lbav,dialog.lbdlg .lbav img,dialog.lbdlg .lbav>span{width:84px;hei
 #lib .ms-p label input[type=checkbox]{flex:0 0 16px;width:16px!important;height:16px;min-width:16px;margin:0;padding:0}
 #lib .ms-p .ms-f{display:flex;justify-content:space-between}
 #lib .lb-flt input[type=search]{min-width:200px;flex:1 1 200px}#lib .lb-flt select{min-width:130px;max-width:200px;flex:0 1 190px}#lib .lb-flt .ms{flex:0 0 auto}
+
+/* Meta Leads chips */
+#dkSrc{align-items:center}#dkSrc:empty{display:none}.src-l{font-size:12px;margin-right:4px}#dkSrc .src-act{background:#fff;border:1px dashed #94a3b8;color:#334155}#dkSrc .src-act:hover{background:#f1f5f9}

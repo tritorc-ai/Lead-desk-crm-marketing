@@ -226,6 +226,26 @@ function deskCountries() {
     (sel.size > 1 ? `<span class="mut">${sel.size} countries selected</span>` : '');
   const ms = $('dkMoreC'); if (ms) ms.onchange = () => toggleMulti('Country', ms.value);
 }
+// Meta Leads: leads that came from Facebook / Instagram lead ads (Source = "Meta Ads Form fill up"), kept one click away at the top of the page.
+const META_V = 'Meta Ads Form fill up'; let META_CFG = null;
+function deskSrc() {
+  const el = $('dkSrc'); if (!el || !S.user) return;
+  if (META_CFG === null) { META_CFG = false; api('/api/meta/status').then(r => { META_CFG = !!(r && r.configured); deskSrc(); }).catch(() => {}); }
+  let all = 0, meta = 0; S.L.forEach(l => { if (!pass(l, 'Source')) return; all++; if (l.Source === META_V) meta++; });
+  const sel = S.f.Source || new Set(), on = sel.size === 1 && sel.has(META_V), can = ['admin', 'marketing'].includes(S.user.role);
+  if (!meta && !can && !on) { el.innerHTML = ''; return; }
+  el.innerHTML = '<span class="mut src-l">Source</span>' + `<button type="button" data-src="" class="${sel.size ? '' : 'on'}" aria-pressed="${!sel.size}">All leads<b>${nf(all)}</b></button><button type="button" data-src="${META_V}" class="${on ? 'on' : ''}" aria-pressed="${on}" title="Leads that came from Facebook / Instagram lead ads">Meta Leads<b>${nf(meta)}</b></button>` +
+    (can ? '<button type="button" data-metaimp class="src-act" title="Add the leads file you downloaded from Meta (CSV or Excel). Leads already in the CRM are skipped.">⇪ Import Meta file</button>' + (META_CFG ? '<button type="button" data-metasync class="src-act" title="Fetch new leads from Meta now">↻ Sync now</button>' : '') : '');
+}
+async function metaDone(p) { try { const r = await p; toast('Meta leads: ' + r.added + ' added' + (r.skipped ? ', ' + r.skipped + ' already there or empty' : '') + '.', r.added ? 'ok' : 'warn'); if (r.added) setTimeout(() => location.reload(), 1400); } catch (e) { toast(e.message || 'Meta import failed', 'warn'); } }
+function metaClick(e) {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.src !== undefined) return setOne('Source', b.dataset.src);
+  if (b.hasAttribute('data-metasync')) { b.disabled = true; b.textContent = 'Syncing…'; return metaDone(api('/api/meta/sync', 'POST', {}).finally(() => deskSrc())); }
+  if (b.hasAttribute('data-metaimp')) {
+    const f = document.createElement('input'); f.type = 'file'; f.accept = '.csv,.xlsx,.xls'; f.onchange = () => { const file = f.files[0]; if (!file) return; metaDone(fetch('/api/meta/import', { method: 'POST', headers: { 'x-token': S.tok, 'Content-Type': 'application/octet-stream' }, body: file }).then(async r => { const j = await r.json().catch(() => ({})); if (!r.ok) throw new Error(j.error || 'Import failed'); return j; })); }; f.click();
+  }
+}
 const money = v => { const [a, u] = C.compact(v).split(' '); return `<small>₹</small>${a}${u ? `<small> ${u}</small>` : ''}`; };
 function deskFY() {
   const cnt = new Map(); let all = 0;
@@ -400,6 +420,7 @@ function deskInit() {
   $('dkAll').onclick = () => { DK.allf = !DK.allf; ls.set('crm_allf', DK.allf ? '1' : '0'); deskTab(S.tab); deskSyncControls(); };
   $('dkView').onclick = e => { const b = e.target.closest('button'); if (b && b.dataset.v !== DK.view) setView(b.dataset.v); };
   $('dkCountries').onclick = e => { const b = e.target.closest('button[data-c]'); if (b) toggleMulti('Country', b.dataset.c); };
+  $('dkSrc').onclick = metaClick;
   $('dkFY').onclick = e => { const b = e.target.closest('button[data-fy]'); if (b) setOne('FY', b.dataset.fy); };
   $('dlg').addEventListener('close', () => { if (S.tab === 'grid' && DK.view !== 'sheet') picLoadIndex().then(() => drawList(true)); }); // a logo or photo added in the form shows at once
   picLoadIndex().then(() => { if (S.tab === 'grid') renderCurrent(true); });
@@ -425,7 +446,7 @@ function deskInit() {
 // called by renderBody: draws the parts above the list, then the list itself. Returns true when the sheet is not shown.
 function deskRender(keep) {
   if (!S.user || !$('dkList')) return false;
-  deskInit(); heroRow(); const rows = currentRows(true); deskCountries(); deskFY(); deskKpis(rows); deskSyncControls();
+  deskInit(); heroRow(); const rows = currentRows(true); deskCountries(); deskFY(); deskSrc(); deskKpis(rows); deskSyncControls();
   if (DK.view === 'sheet') return false;
   drawList(keep); return true;
 }

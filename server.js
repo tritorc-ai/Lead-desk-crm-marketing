@@ -503,6 +503,67 @@ function commitImport(u, body) {
   return res;
 }
 
+// ------------------------------------------------------------------ Meta (Facebook / Instagram) lead ads
+const META = require('./meta-api.js');
+const META_SOURCE = 'Meta Ads Form fill up', META_STATE = { last: '', added: 0, skipped: 0, error: '' };
+const metaConfigured = () => !!process.env.META_PAGE_TOKEN;
+function metaLead(r, entity) {
+  const f = new Map(); (r.fields || []).forEach(([k, v]) => { const n = nz(k); if (n && String(v || '').trim() && !f.has(n)) f.set(n, [k, String(v).trim()]); });
+  const used = new Set(), g = (...ks) => { for (const k of ks) { const x = f.get(k); if (x) { used.add(k); return x[1]; } } return ''; };
+  const first = g('firstname'), last = g('lastname');
+  const name = g('fullname', 'name') || [first, last].filter(Boolean).join(' ');
+  const phone = g('phonenumber', 'phone', 'mobilenumber', 'mobile', 'whatsappnumber').replace(/^p:/i, '').trim();
+  const email = g('email', 'workemail', 'emailaddress'), company = g('companyname', 'company', 'organisation', 'organization', 'businessname');
+  const title = g('jobtitle', 'designation', 'title'), city = g('city', 'town'), country = g('country');
+  const extra = [...f.entries()].filter(([k]) => !used.has(k) && !['state', 'zipcode', 'postcode', 'streetaddress', 'province'].includes(k)).map(([, [k, v]]) => String(k).replace(/_/g, ' ') + ': ' + v).join('; ').slice(0, 600);
+  const t = new Date(r.created); const ok = !isNaN(t), date = new Date((ok ? t.getTime() : Date.now()) + 19800000).toISOString().slice(0, 10); // India time
+  const plat = /insta|^ig$/i.test(r.platform) ? 'Instagram' : /face|^fb$/i.test(r.platform) ? 'Facebook' : (r.platform ? String(r.platform) : '');
+  const l = { id: newId(), entity: CRM.ENTITIES.includes(entity) ? entity : 'Tritorc' };
+  CRM.FIELDS.forEach(x => { l[x.k] = x.t === 'b' ? false : ''; });
+  Object.assign(l, { Date: date, Name: name, Designation: title, 'Contact No': phone, Email: email, 'Company Name': company || name || 'Meta lead', Country: country, Location: city, Requirement: extra, Source: META_SOURCE, 'Source Medium': plat, 'Ad Campaign ID': r.campaign || '', Disposition: 'Feedback Pending' });
+  l._meta = { id: String(r.id || ''), form: r.form || '', campaign: r.campaign || '', ad: r.ad || '', platform: plat };
+  return l;
+}
+function addMetaLeads(u, rows, entity) {
+  const have = new Set(), existing = new Map();
+  Object.values(store.leads).forEach(l => { if (l._meta && l._meta.id) have.add(l._meta.id); dupKeys(l).forEach(k => existing.set(k, l.id)); });
+  const res = { found: rows.length, added: 0, skipped: 0 }, fresh = [];
+  for (const r of rows) {
+    const l = metaLead(r, entity);
+    if (!l.Name && !l.Email && !l['Contact No']) { res.skipped++; continue; }
+    if (l._meta.id && have.has(l._meta.id)) { res.skipped++; continue; }
+    const ks = dupKeys(l); if (ks.some(k => existing.has(k))) { res.skipped++; continue; }
+    tidy(l); l._by = ((u && u.id) || 'Meta') + ' (Meta Ads)'; l._at = new Date().toISOString(); l._rev = ++rev;
+    fresh.push(l); if (l._meta.id) have.add(l._meta.id); ks.forEach(k => existing.set(k, l.id)); res.added++;
+  }
+  if (fresh.length) {
+    backupNow('before-meta-leads-' + new Date().toISOString().replace(/[:.]/g, '-'));
+    fresh.sort((a, b) => (a.Date < b.Date ? -1 : a.Date > b.Date ? 1 : 0)).forEach(l => { l['Lead No'] = nextLeadNo(l.entity, l.Date); store.leads[l.id] = l; });
+    save('leads'); flush();
+  }
+  return res;
+}
+function metaRowsFromFile(buf) { // the file downloaded from Meta (Leads Centre / Forms library): CSV or Excel
+  const XLSX = require('./public/vendor/xlsx.full.min.js');
+  let wb; if (buf[0] === 0xff && buf[1] === 0xfe) wb = XLSX.read(buf.toString('utf16le'), { type: 'string', cellDates: true }); else wb = XLSX.read(buf, { type: 'buffer', cellDates: true });
+  const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '', raw: false });
+  const SKIP = new Set(['id', 'createdtime', 'created', 'date', 'platform', 'formname', 'form', 'campaignname', 'campaign', 'adname', 'ad', 'isorganic', 'adid', 'adsetid', 'adsetname', 'campaignid', 'formid', 'leadstatus', 'status', 'stage', 'lead']);
+  return rows.map(o => {
+    const get = (...ks) => { for (const k of Object.keys(o)) if (ks.includes(nz(k)) && String(o[k]).trim()) return String(o[k]).trim(); return ''; };
+    return { id: get('id', 'leadid'), created: get('createdtime', 'created', 'date'), platform: get('platform'), form: get('formname', 'form'), campaign: get('campaignname', 'campaign'), ad: get('adname', 'ad'), fields: Object.keys(o).filter(k => !SKIP.has(nz(k))).map(k => [k, String(o[k])]) };
+  });
+}
+async function metaSync(u) {
+  if (!metaConfigured()) throw err(400, 'Meta sync is not switched on yet. The Page access token has not been added on the server.');
+  try {
+    const since = store.settings.metaSince ? store.settings.metaSince - 3 * 86400 : 0, started = Math.floor(Date.now() / 1000);
+    const rows = await META.fetchLeads({ token: process.env.META_PAGE_TOKEN, pageId: process.env.META_PAGE_ID || '', since });
+    const r = addMetaLeads(u, rows, 'Tritorc'); store.settings.metaSince = started; save('settings');
+    Object.assign(META_STATE, { last: new Date().toISOString(), added: r.added, skipped: r.skipped, error: '' }); return r;
+  } catch (e) { META_STATE.error = String(e.message || e).slice(0, 240); META_STATE.last = new Date().toISOString(); throw e.status ? e : err(502, META_STATE.error); }
+}
+if (metaConfigured()) setInterval(() => metaSync(null).catch(() => {}), 15 * 60 * 1000).unref();
+
 // ------------------------------------------------------------------ HTTP plumbing
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'application/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.svg': 'image/svg+xml', '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2' };
 function readBody(req, limit) {
@@ -803,6 +864,15 @@ async function api(req, res, url) {
     return send(req, res, 200, r);
   }
   if (p === '/api/import/commit' && m === 'POST') { const j = await json(); return send(req, res, 200, commitImport(u, j)); }
+  if (p === '/api/meta/status' && m === 'GET') return send(req, res, 200, { configured: metaConfigured(), ...META_STATE, count: Object.values(store.leads).filter(l => l._meta && l._meta.id).length });
+  if (p === '/api/meta/import' && m === 'POST') {
+    need(u, u.role === 'admin' || u.role === 'marketing', 'Only marketing and admin users can import leads');
+    const buf = await readBody(req, 40e6); if (buf.length < 20) throw err(400, 'No file received');
+    let rows; try { rows = metaRowsFromFile(buf); } catch (e) { throw err(400, 'Could not read this file: ' + e.message); }
+    if (!rows.length) throw err(400, 'The file has no leads in it');
+    return send(req, res, 200, addMetaLeads(u, rows, 'Tritorc'));
+  }
+  if (p === '/api/meta/sync' && m === 'POST') { need(u, u.role === 'admin' || u.role === 'marketing', 'Only marketing and admin users can sync Meta leads'); return send(req, res, 200, await metaSync(u)); }
   if (p === '/api/backup' && m === 'GET') { flush(); return send(req, res, 200, fs.readFileSync(path.join(DATA, FILE.leads)), { 'Content-Disposition': 'attachment; filename="crm-backup-' + new Date().toISOString().slice(0, 10) + '.json"' }); }
   throw err(404, 'Not found');
 }
