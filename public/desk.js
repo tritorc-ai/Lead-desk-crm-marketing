@@ -237,7 +237,7 @@ function deskSrc() {
   el.innerHTML = '<span class="mut src-l">Source</span>' + `<button type="button" data-src="" class="${sel.size ? '' : 'on'}" aria-pressed="${!sel.size}">All leads<b>${nf(all)}</b></button><button type="button" data-src="${META_V}" class="${on ? 'on' : ''}" aria-pressed="${on}" title="Leads that came from Facebook / Instagram lead ads">Meta Leads<b>${nf(meta)}</b></button>` +
     (can ? '<button type="button" data-metaimp class="src-act" title="Add the leads file you downloaded from Meta (CSV or Excel). Leads already in the CRM are skipped.">⇪ Import Meta file</button>' + (META_CFG ? '<button type="button" data-metasync class="src-act" title="Fetch new leads from Meta now">↻ Sync now</button>' : '') : '');
 }
-async function metaDone(p) { try { const r = await p; toast('Meta leads: ' + r.added + ' added' + (r.skipped ? ', ' + r.skipped + ' already there or empty' : '') + '.', r.added ? 'ok' : 'warn'); if (r.added) setTimeout(() => location.reload(), 1400); } catch (e) { toast(e.message || 'Meta import failed', 'warn'); } }
+async function metaDone(p) { try { const r = await p; toast('Meta leads: ' + r.added + ' added' + (r.updated ? ', ' + r.updated + ' filled in with more details' : '') + (r.skipped ? ', ' + r.skipped + ' already there or empty' : '') + '.', r.added || r.updated ? 'ok' : 'warn'); if (r.added || r.updated) setTimeout(() => location.reload(), 1400); } catch (e) { toast(e.message || 'Meta import failed', 'warn'); } }
 function metaClick(e) {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.src !== undefined) return setOne('Source', b.dataset.src);

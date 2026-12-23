@@ -508,6 +508,7 @@ const META = require('./meta-api.js');
 const META_SOURCE = 'Meta Ads Form fill up', META_STATE = { last: '', added: 0, skipped: 0, error: '' };
 const metaConfigured = () => !!process.env.META_PAGE_TOKEN;
 const META_CC = [['971', 'United Arab Emirates'], ['966', 'Saudi Arabia'], ['964', 'Iraq'], ['234', 'Nigeria'], ['244', 'Angola'], ['91', 'India'], ['44', 'United Kingdom'], ['55', 'Brazil'], ['20', 'Egypt'], ['380', 'Ukraine']]; // phone prefix -> the CRM's country name
+function metaCountryName(v) { const x = String(v || '').trim(); if (/^[A-Za-z]{2}$/.test(x)) { try { return new Intl.DisplayNames(['en'], { type: 'region' }).of(x.toUpperCase()) || ''; } catch (e) { return ''; } } return x; }
 function metaCountry(phone) { const d = String(phone || '').replace(/[^\d+]/g, ''); if (!d.startsWith('+')) return ''; const n = d.slice(1); const hit = META_CC.find(([c]) => n.startsWith(c)); return hit ? hit[1] : ''; }
 function metaLead(r, entity) {
   const f = new Map(); (r.fields || []).forEach(([k, v]) => { const n = nz(k); if (n && String(v || '').trim() && !f.has(n)) f.set(n, [k, String(v).trim()]); });
@@ -516,30 +517,41 @@ function metaLead(r, entity) {
   const name = g('fullname', 'name') || [first, last].filter(Boolean).join(' ');
   const phone = (g('phonenumber', 'phone', 'mobilenumber', 'mobile') || g('whatsappnumber', 'secondaryphonenumber')).replace(/^p:/i, '').trim();
   const email = g('email', 'workemail', 'emailaddress'), company = g('companyname', 'company', 'organisation', 'organization', 'businessname');
-  const title = g('jobtitle', 'designation', 'title'), city = g('city', 'town'); let country = g('country'); if (!country) country = metaCountry(phone);
-  let extra0 = [...f.entries()].filter(([k]) => !used.has(k) && !['state', 'zipcode', 'postcode', 'streetaddress', 'province'].includes(k)).map(([, [k, v]]) => String(k).replace(/_/g, ' ') + ': ' + v).join('; ').slice(0, 600);
+  const title = g('jobtitle', 'designation', 'title'), city = g('city', 'town'); let country = metaCountryName(g('country')); if (!country) country = metaCountry(phone);
+  let extra0 = [...f.entries()].filter(([k]) => !used.has(k) && !['state', 'zipcode', 'postcode', 'streetaddress', 'province'].includes(k)).map(([, [k, v]]) => { const q = String(k).replace(/_/g, ' ').replace(/^./, c => c.toUpperCase()), a = /\s/.test(v) ? v : String(v).replace(/_/g, ' '); return q + ': ' + a.replace(/^./, c => c.toUpperCase()); }).join('; ').slice(0, 600);
   const extra = extra0 || (r.form ? 'Meta form: ' + String(r.form).replace(/\s+/g, ' ').trim() : '') + (!phone && !email ? (r.form ? ' · ' : '') + 'no phone or email came with this lead from Meta' : '');
   const t = new Date(r.created); const ok = !isNaN(t), date = new Date((ok ? t.getTime() : Date.now()) + 19800000).toISOString().slice(0, 10); // India time
-  const plat = /insta|^ig$/i.test(r.platform) ? 'Instagram' : /face|^fb$/i.test(r.platform) ? 'Facebook' : (r.platform ? String(r.platform) : '');
+  const plat = /insta|^ig$/i.test(r.platform) ? 'Instagram' : /face|^fb$/i.test(r.platform) ? 'Facebook' : /^an$|audience/i.test(r.platform) ? 'Audience Network' : /^msg$|messenger/i.test(r.platform) ? 'Messenger' : (r.platform ? String(r.platform) : '');
   const l = { id: newId(), entity: CRM.ENTITIES.includes(entity) ? entity : 'Tritorc' };
   CRM.FIELDS.forEach(x => { l[x.k] = x.t === 'b' ? false : ''; });
   Object.assign(l, { Date: date, Name: name, Designation: title, 'Contact No': phone, Email: email, 'Company Name': company || name || 'Meta lead', Country: country, Location: city, Requirement: extra, Source: META_SOURCE, 'Source Medium': plat, 'Ad Campaign ID': r.campaign || '', Disposition: 'Feedback Pending' });
   l._meta = { id: String(r.id || ''), form: r.form || '', campaign: r.campaign || '', ad: r.ad || '', platform: plat };
   return l;
 }
+const metaKey = l => CRM.nzs(l.Name) + '|' + String(l['Contact No'] || '').replace(/\D/g, '').slice(-9);
 function addMetaLeads(u, rows, entity) {
-  const have = new Set(), existing = new Map();
-  Object.values(store.leads).forEach(l => { if (l._meta && l._meta.id) have.add(l._meta.id); dupKeys(l).forEach(k => existing.set(k, l.id)); });
-  const res = { found: rows.length, added: 0, skipped: 0 }, fresh = [];
+  const have = new Set(), existing = new Map(), byPerson = new Map();
+  Object.values(store.leads).forEach(l => { if (l._meta) { if (l._meta.id) have.add(l._meta.id); if (l.Name) byPerson.set(metaKey(l), l); } dupKeys(l).forEach(k => existing.set(k, l.id)); });
+  const res = { found: rows.length, added: 0, updated: 0, skipped: 0 }, fresh = [], by = ((u && u.id) || 'Meta') + ' (Meta Ads)';
   for (const r of rows) {
     const l = metaLead(r, entity);
     if (!l.Name && !l.Email && !l['Contact No']) { res.skipped++; continue; }
+    const old = l.Name ? byPerson.get(metaKey(l)) : null;
+    if (old && old._meta) { // same person already came in from Meta: fill the blanks only
+      let n = 0; const fill = (k, v, blank) => { if (v && (!old[k] || (blank && blank(old[k])))) { old[k] = v; n++; } };
+      fill('Company Name', l['Company Name'], x => x === old.Name || x === 'Meta lead' || CRM.nzs(x) === CRM.nzs(old.Name));
+      fill('Email', l.Email); fill('Contact No', l['Contact No']); fill('Country', l.Country); fill('Designation', l.Designation); fill('Source Medium', l['Source Medium']); fill('Ad Campaign ID', l['Ad Campaign ID']);
+      fill('Requirement', l.Requirement, x => /^Meta form:|^no phone or email/.test(x));
+      if (l._meta.id && old._meta.id !== l._meta.id && /^f:/.test(old._meta.id || 'f:')) { old._meta = Object.assign({}, old._meta, l._meta); n++; } else if (l._meta.campaign && !old._meta.campaign) { old._meta = Object.assign({}, old._meta, l._meta, { id: old._meta.id }); n++; }
+      if (n) { tidy(old); old._by = by; old._at = new Date().toISOString(); old._rev = ++rev; res.updated++; } else res.skipped++;
+      if (l._meta.id) have.add(l._meta.id); continue;
+    }
     if (l._meta.id && have.has(l._meta.id)) { res.skipped++; continue; }
     const ks = dupKeys(l); if (ks.some(k => existing.has(k))) { res.skipped++; continue; }
-    tidy(l); l._by = ((u && u.id) || 'Meta') + ' (Meta Ads)'; l._at = new Date().toISOString(); l._rev = ++rev;
-    fresh.push(l); if (l._meta.id) have.add(l._meta.id); ks.forEach(k => existing.set(k, l.id)); res.added++;
+    tidy(l); l._by = by; l._at = new Date().toISOString(); l._rev = ++rev;
+    fresh.push(l); if (l._meta.id) have.add(l._meta.id); byPerson.set(metaKey(l), l); ks.forEach(k => existing.set(k, l.id)); res.added++;
   }
-  if (fresh.length) {
+  if (fresh.length || res.updated) {
     backupNow('before-meta-leads-' + new Date().toISOString().replace(/[:.]/g, '-'));
     fresh.sort((a, b) => (a.Date < b.Date ? -1 : a.Date > b.Date ? 1 : 0)).forEach(l => { l['Lead No'] = nextLeadNo(l.entity, l.Date); store.leads[l.id] = l; });
     save('leads'); flush();
@@ -548,10 +560,15 @@ function addMetaLeads(u, rows, entity) {
 }
 function metaRowsFromFile(buf) { // the file downloaded from Meta (Leads Centre "Download leads" = CSV, or a Forms-library file): CSV or Excel
   const XLSX = require('./public/vendor/xlsx.full.min.js');
-  let wb;
-  if (buf[0] === 0x50 && buf[1] === 0x4b) wb = XLSX.read(buf, { type: 'buffer', cellDates: true }); // .xlsx
-  else { const txt = ((buf[0] === 0xff && buf[1] === 0xfe) ? buf.toString('utf16le') : buf.toString('utf8')).replace(/^\ufeff/, ''); wb = XLSX.read(txt, { type: 'string', raw: true }); }
-  const rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '', raw: false });
+  let rows;
+  if (buf[0] === 0x50 && buf[1] === 0x4b) { const wb = XLSX.read(buf, { type: 'buffer', cellDates: true }); rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '', raw: false }); } // .xlsx
+  else {
+    const txt = ((buf[0] === 0xff && buf[1] === 0xfe) ? buf.toString('utf16le') : buf.toString('utf8')).replace(/^\ufeff/, '');
+    if ((txt.split(/\r?\n/)[0] || '').includes('\t')) { // tab separated
+      const lines = txt.split(/\r?\n/).filter(x => x.trim()), cut = x => x.split('\t').map(c => c.replace(/^"|"$/g, '').trim()), head = cut(lines[0]);
+      rows = lines.slice(1).map(l => { const c = cut(l), o = {}; head.forEach((h, i) => { o[h] = c[i] || ''; }); return o; });
+    } else { const wb = XLSX.read(txt, { type: 'string', raw: true }); rows = XLSX.utils.sheet_to_json(wb.Sheets[wb.SheetNames[0]], { defval: '', raw: false }); }
+  }
   const SKIP = new Set(['id', 'leadid', 'createdtime', 'created', 'date', 'platform', 'formname', 'form', 'campaignname', 'campaign', 'adname', 'ad', 'isorganic', 'adid', 'adsetid', 'adsetname', 'campaignid', 'formid', 'leadstatus', 'status', 'stage', 'lead', 'source', 'channel', 'owner', 'labels']);
   const when = v => { const m = String(v || '').trim().match(/^(\d{1,2})\/(\d{1,2})\/(\d{4})(?:\s+(\d{1,2}):(\d{2})\s*([ap]m)?)?$/i); if (!m) return String(v || ''); let h = +(m[4] || 0); if (m[6]) { if (/p/i.test(m[6]) && h < 12) h += 12; if (/a/i.test(m[6]) && h === 12) h = 0; } const p = n => String(n).padStart(2, '0'); return m[3] + '-' + p(m[1]) + '-' + p(m[2]) + 'T' + p(h) + ':' + p(m[5] || 0) + ':00+0530'; }; // Meta shows these in India time as month/day/year
   return rows.map(o => {
