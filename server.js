@@ -549,24 +549,47 @@ function metaLead(r, entity) {
   return l;
 }
 const metaKey = l => CRM.nzs(l.Name) + '|' + String(l['Contact No'] || '').replace(/\D/g, '').slice(-9);
+const ph9 = l => { const d = String(l['Contact No'] || '').replace(/\D/g, ''); return d.length >= 8 ? d.slice(-9) : ''; };
+const nmTok = x => CRM.nzs(x);
+function sameName(a, b) { // the same person, even if one side wrote the name a little differently
+  const x = nmTok(a), y = nmTok(b); if (!x || !y) return false; if (x === y || x.includes(y) || y.includes(x)) return true;
+  const p = String(a || '').toLowerCase().split(/\s+/).filter(Boolean), q = String(b || '').toLowerCase().split(/\s+/).filter(Boolean);
+  return p.length > 1 && q.length > 1 && nmTok(p[0]) === nmTok(q[0]) && nmTok(p[p.length - 1]) === nmTok(q[q.length - 1]);
+}
+// put what Meta knows onto a lead that is already in the CRM. Only blanks are filled (and the importer's own default guesses replaced); nothing a person typed is changed. Returns how many fields changed.
+function mergeMeta(old, l, by) {
+  let n = 0; const fill = (k, v, blank) => { if (v && (!old[k] || (blank && blank(old[k])))) { old[k] = v; n++; } };
+  const mine = /\(Meta Ads\)$/.test(old._by || ''); // nobody has edited this lead since the import
+  fill('Company Name', l['Company Name'], x => x === old.Name || x === 'Meta lead' || CRM.nzs(x) === CRM.nzs(old.Name));
+  fill('Email', l.Email); fill('Contact No', l['Contact No']); fill('Country', l.Country); fill('Designation', l.Designation); fill('Source Medium', l['Source Medium'], x => /^(facebook|instagram|audience network|messenger|an)$/i.test(x)); fill('Ad Campaign ID', l['Ad Campaign ID']);
+  fill('Requirement', l.Requirement, x => /^Meta form:|^no phone or email/.test(x));
+  if (l.extra) { old.extra = old.extra || {}; for (const k in l.extra) if (!old.extra[k]) { old.extra[k] = l.extra[k]; n++; } }
+  ['Product/Service', 'Main Category', 'Product Category', 'Product Name', 'Industry Type'].forEach(k => fill(k, l[k], k === 'Product/Service' ? (x => mine && x === 'Product Sale' && l[k] !== x) : k === 'Product Category' ? (x => mine && l['Product/Service'] === 'Service' && x === 'Torque Wrenches' && l[k] === 'Torqueing') : null));
+  if (!old._meta) { old._meta = l._meta; n++; }
+  else if (l._meta.id && old._meta.id !== l._meta.id && /^f:/.test(old._meta.id || 'f:')) { old._meta = Object.assign({}, old._meta, l._meta); n++; }
+  else if (l._meta.campaign && !old._meta.campaign) { old._meta = Object.assign({}, old._meta, l._meta, { id: old._meta.id }); n++; }
+  if (n) { tidy(old); if (mine) old._by = by; old._at = new Date().toISOString(); old._rev = ++rev; }
+  return n;
+}
 function addMetaLeads(u, rows, entity) {
-  const have = new Set(), existing = new Map(), byPerson = new Map();
-  Object.values(store.leads).forEach(l => { if (l._meta) { if (l._meta.id) have.add(l._meta.id); if (l.Name) byPerson.set(metaKey(l), l); } dupKeys(l).forEach(k => existing.set(k, l.id)); });
-  const res = { found: rows.length, added: 0, updated: 0, skipped: 0 }, fresh = [], by = ((u && u.id) || 'Meta') + ' (Meta Ads)';
+  const have = new Set(), existing = new Map(), byPerson = new Map(), by = ((u && u.id) || 'Meta') + ' (Meta Ads)';
+  const res = { found: rows.length, added: 0, updated: 0, merged: 0, skipped: 0 }, fresh = [];
+  const all = () => Object.values(store.leads), isImport = l => !!l._meta && /\(Meta Ads\)$/.test(l._by || '');
+  // leads typed in by the team (not made by an import), found again by e-mail or phone and the same name
+  const teamIdx = () => { const m = new Map(); all().forEach(l => { if (isImport(l)) return; const e = String(l.Email || '').trim().toLowerCase(), p = ph9(l); if (e && !m.has('e' + e)) m.set('e' + e, l); if (p && !m.has('p' + p)) m.set('p' + p, l); }); return m; };
+  const findTeam = (idx, l) => { const e = String(l.Email || '').trim().toLowerCase(), p = ph9(l); for (const t of [e && idx.get('e' + e), p && idx.get('p' + p)]) if (t && t.id !== l.id && sameName(t.Name, l.Name)) return t; return null; };
+  let touched = false, backed = false; const backup = () => { if (!backed) { backed = true; backupNow('before-meta-leads-' + new Date().toISOString().replace(/[:.]/g, '-')); } };
+  // 1. clean up copies an earlier import made of leads the team had already entered: merge them into the team's lead, then drop the copy
+  let idx = teamIdx();
+  all().filter(isImport).forEach(m => { const t = findTeam(idx, m); if (!t) return; backup(); mergeMeta(t, m, by); delete store.leads[m.id]; res.merged++; touched = true; });
+  all().forEach(l => { if (l._meta) { if (l._meta.id) have.add(l._meta.id); if (l.Name) byPerson.set(metaKey(l), l); } dupKeys(l).forEach(k => existing.set(k, l.id)); });
+  idx = teamIdx();
   for (const r of rows) {
     const l = metaLead(r, entity);
     if (!l.Name && !l.Email && !l['Contact No']) { res.skipped++; continue; }
-    const old = l.Name ? byPerson.get(metaKey(l)) : null;
-    if (old && old._meta) { // same person already came in from Meta: fill the blanks only
-      let n = 0; const fill = (k, v, blank) => { if (v && (!old[k] || (blank && blank(old[k])))) { old[k] = v; n++; } };
-      fill('Company Name', l['Company Name'], x => x === old.Name || x === 'Meta lead' || CRM.nzs(x) === CRM.nzs(old.Name));
-      fill('Email', l.Email); fill('Contact No', l['Contact No']); fill('Country', l.Country); fill('Designation', l.Designation); fill('Source Medium', l['Source Medium'], x => /^(facebook|instagram|audience network|messenger|an)$/i.test(x)); fill('Ad Campaign ID', l['Ad Campaign ID']);
-      fill('Requirement', l.Requirement, x => /^Meta form:|^no phone or email/.test(x));
-      if (l.extra) { old.extra = old.extra || {}; for (const k in l.extra) if (!old.extra[k]) { old.extra[k] = l.extra[k]; n++; } }
-      const mine = /\(Meta Ads\)$/.test(old._by || ''); // nobody has edited this lead since the import
-      ['Product/Service', 'Main Category', 'Product Category', 'Product Name', 'Industry Type'].forEach(k => fill(k, l[k], k === 'Product/Service' ? (x => mine && x === 'Product Sale' && l[k] !== x) : k === 'Product Category' ? (x => mine && l['Product/Service'] === 'Service' && x === 'Torque Wrenches' && l[k] === 'Torqueing') : null));
-      if (l._meta.id && old._meta.id !== l._meta.id && /^f:/.test(old._meta.id || 'f:')) { old._meta = Object.assign({}, old._meta, l._meta); n++; } else if (l._meta.campaign && !old._meta.campaign) { old._meta = Object.assign({}, old._meta, l._meta, { id: old._meta.id }); n++; }
-      if (n) { tidy(old); old._by = by; old._at = new Date().toISOString(); old._rev = ++rev; res.updated++; } else res.skipped++;
+    const old = (l.Name ? byPerson.get(metaKey(l)) : null) || findTeam(idx, l);
+    if (old) { // already in the CRM (from an earlier import, or typed in by the team)
+      backup(); const n = mergeMeta(old, l, by); if (n) { res.updated++; touched = true; } else res.skipped++;
       if (l._meta.id) have.add(l._meta.id); continue;
     }
     if (l._meta.id && have.has(l._meta.id)) { res.skipped++; continue; }
@@ -574,8 +597,8 @@ function addMetaLeads(u, rows, entity) {
     tidy(l); l._by = by; l._at = new Date().toISOString(); l._rev = ++rev;
     fresh.push(l); if (l._meta.id) have.add(l._meta.id); byPerson.set(metaKey(l), l); ks.forEach(k => existing.set(k, l.id)); res.added++;
   }
-  if (fresh.length || res.updated) {
-    backupNow('before-meta-leads-' + new Date().toISOString().replace(/[:.]/g, '-'));
+  if (fresh.length || touched) {
+    backup();
     fresh.sort((a, b) => (a.Date < b.Date ? -1 : a.Date > b.Date ? 1 : 0)).forEach(l => { l['Lead No'] = nextLeadNo(l.entity, l.Date); store.leads[l.id] = l; });
     save('leads'); flush();
   }

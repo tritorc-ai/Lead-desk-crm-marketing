@@ -252,7 +252,7 @@ function deskSrc() {
   el.innerHTML = '<span class="src-l"><b>Meta Ads leads</b> <span class="mut">Facebook &amp; Instagram lead forms</span></span>' +
     (can ? '<button type="button" data-metaimp class="src-act" title="Add the leads file you downloaded from Meta (CSV or Excel). Leads already in the CRM are skipped.">⇪ Import Meta file</button><button type="button" data-metainfo class="src-i" aria-label="How to import Meta leads" title="How to import Meta leads">i</button>' + (META_CFG ? '<button type="button" data-metasync class="src-act" title="Fetch new leads from Meta now">↻ Sync now</button>' : '') : '');
 }
-async function metaDone(p) { try { const r = await p; toast('Meta leads: ' + r.added + ' added' + (r.updated ? ', ' + r.updated + ' filled in with more details' : '') + (r.skipped ? ', ' + r.skipped + ' already there or empty' : '') + '.', r.added || r.updated ? 'ok' : 'warn'); if (r.added || r.updated) setTimeout(() => location.reload(), 1400); } catch (e) { toast(e.message || 'Meta import failed', 'warn'); } }
+async function metaDone(p) { try { const r = await p; toast('Meta leads: ' + r.added + ' added' + (r.updated ? ', ' + r.updated + ' filled in with more details' : '') + (r.merged ? ', ' + r.merged + ' duplicate' + (r.merged === 1 ? '' : 's') + ' merged into your own lead' : '') + (r.skipped ? ', ' + r.skipped + ' already there or empty' : '') + '.', r.added || r.updated || r.merged ? 'ok' : 'warn'); if (r.added || r.updated || r.merged) setTimeout(() => location.reload(), 1400); } catch (e) { toast(e.message || 'Meta import failed', 'warn'); } }
 function metaClick(e) {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.src !== undefined) return setOne('Source', b.dataset.src);
