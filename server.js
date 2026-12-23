@@ -538,10 +538,10 @@ function metaLead(r, entity) {
   const l = { id: newId(), entity: CRM.ENTITIES.includes(entity) ? entity : 'Tritorc' };
   CRM.FIELDS.forEach(x => { l[x.k] = x.t === 'b' ? false : ''; });
   Object.assign(l, pick);
-  Object.assign(l, { Date: date, Name: name, Designation: title, 'Contact No': phone, Email: email, 'Company Name': company || name || 'Meta lead', Country: country, Location: city, Requirement: extra, Source: META_SOURCE, 'Source Medium': plat, 'Ad Campaign ID': r.campaign || '', Disposition: 'Feedback Pending' });
+  Object.assign(l, { Date: date, Name: name, Designation: title, 'Contact No': phone, Email: email, 'Company Name': company || name || 'Meta lead', Country: country, Location: city, Requirement: extra, Source: META_SOURCE, 'Source Medium': r.organic ? 'Organic' : 'Paid', 'Ad Campaign ID': r.campaign || '', Disposition: 'Feedback Pending' });
   const ex = {}, put = (k, v) => { if (v && String(v).trim()) ex[k] = String(v).trim().slice(0, 300); };
   put('Meta Ad', r.ad); put('Meta Ad Set', r.adset); put('Meta Form', r.form); put('Meta Campaign', r.campaign); if (r.id && !/^f:/.test(r.id)) put('Meta Lead ID', r.id);
-  put('Meta Stage', r.stage); if (r.owner && !/^unassigned$/i.test(r.owner)) put('Meta Owner', r.owner);
+  put('Meta Platform', plat); put('Meta Stage', r.stage); if (r.owner && !/^unassigned$/i.test(r.owner)) put('Meta Owner', r.owner);
   put('Torque Range', ans('whattorquerangedoyouneed')); put('Looking For', ans('whatareyoulookingfor')); put('Product Interest', ans('whichhydraulictorquewrenchareyouinterestedin'));
   for (const k in ex) ex[k] = ex[k].replace(/_/g, ' ').replace(/^./, c => c.toUpperCase());
   if (Object.keys(ex).length) l.extra = ex;
@@ -560,7 +560,7 @@ function addMetaLeads(u, rows, entity) {
     if (old && old._meta) { // same person already came in from Meta: fill the blanks only
       let n = 0; const fill = (k, v, blank) => { if (v && (!old[k] || (blank && blank(old[k])))) { old[k] = v; n++; } };
       fill('Company Name', l['Company Name'], x => x === old.Name || x === 'Meta lead' || CRM.nzs(x) === CRM.nzs(old.Name));
-      fill('Email', l.Email); fill('Contact No', l['Contact No']); fill('Country', l.Country); fill('Designation', l.Designation); fill('Source Medium', l['Source Medium']); fill('Ad Campaign ID', l['Ad Campaign ID']);
+      fill('Email', l.Email); fill('Contact No', l['Contact No']); fill('Country', l.Country); fill('Designation', l.Designation); fill('Source Medium', l['Source Medium'], x => /^(facebook|instagram|audience network|messenger|an)$/i.test(x)); fill('Ad Campaign ID', l['Ad Campaign ID']);
       fill('Requirement', l.Requirement, x => /^Meta form:|^no phone or email/.test(x));
       if (l.extra) { old.extra = old.extra || {}; for (const k in l.extra) if (!old.extra[k]) { old.extra[k] = l.extra[k]; n++; } }
       const mine = /\(Meta Ads\)$/.test(old._by || ''); // nobody has edited this lead since the import
@@ -598,7 +598,7 @@ function metaRowsFromFile(buf) { // the file downloaded from Meta (Leads Centre 
     const get = (...ks) => { for (const k of Object.keys(o)) if (ks.includes(nz(k)) && String(o[k]).trim()) return String(o[k]).trim(); return ''; };
     const fields = Object.keys(o).filter(k => !SKIP.has(nz(k))).map(k => [k, String(o[k])]), created = when(get('createdtime', 'created', 'date'));
     const key = [get('name', 'fullname'), fields.map(x => x[1]).join('|'), created].join('~');
-    return { id: get('id', 'leadid') || 'f:' + crypto.createHash('sha1').update(key).digest('hex').slice(0, 16), created, platform: get('platform'), form: get('formname', 'form'), campaign: get('campaignname', 'campaign'), ad: get('adname', 'ad'), adset: get('adsetname'), stage: get('stage', 'leadstatus'), owner: get('owner'), fields };
+    return { id: get('id', 'leadid') || 'f:' + crypto.createHash('sha1').update(key).digest('hex').slice(0, 16), created, platform: get('platform'), form: get('formname', 'form'), campaign: get('campaignname', 'campaign'), ad: get('adname', 'ad'), organic: /^(true|1|yes|organic)$/i.test(get('isorganic', 'source')), adset: get('adsetname'), stage: get('stage', 'leadstatus'), owner: get('owner'), fields };
   });
 }
 async function metaSync(u) {

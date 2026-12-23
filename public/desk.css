@@ -758,3 +758,5 @@ dialog.lbdlg .lbav,dialog.lbdlg .lbav img,dialog.lbdlg .lbav>span{width:84px;hei
 
 #dkSrc .src-i{width:24px;height:24px;min-width:24px;padding:0;border-radius:50%;font:italic 700 13px Georgia,serif;line-height:1;display:inline-flex;align-items:center;justify-content:center}
 .meta-help{padding:12px 14px;font-size:13px;line-height:1.45}.meta-help b:first-child{font-size:14px}.meta-help p{margin:6px 0}.meta-help ol{margin:6px 0 6px 18px;padding:0}.meta-help li{margin:5px 0}
+
+#dkSrc:not(:empty){display:flex;flex-wrap:wrap;align-items:center;gap:10px;background:#fff;border:1px solid #e6e8f0;border-radius:14px;padding:10px 14px;margin:10px 0 14px}#dkSrc .src-l{margin:0 6px 0 0;font-size:13px}#dkSrc .src-l b{font-size:14px}#dkSrc .src-act{margin:0}#dkSrc .src-i{margin:0}
