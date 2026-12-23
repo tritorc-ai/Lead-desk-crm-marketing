@@ -7,7 +7,7 @@
   'use strict';
   const STOP = new Set(('the a an is are was of in for to and or what which who whom where when how many much does do did can we our us it that this these those sold sell sells selling by from at on with me tell show list give all any please about ' +
     'team teams region regions country countries market markets product products service services item items sale sales available cover covers covered offer offers offering there their its has have not no only also each every mix range portfolio ' +
-    'industry industries application applications sector sectors use uses used anywhere everywhere somewhere anyone anything yet still currently doesnt dont doesn don isnt arent').split(' '));
+    'industry industries application applications sector sectors category categories categorie kind kinds type types use uses used anywhere everywhere somewhere anyone anything yet still currently doesnt dont doesn don isnt arent').split(' '));
   const ALIAS = [['united arab emirates', 'uae'], ['emirates', 'uae'], ['saudi arabia', 'ksa'], ['saudi', 'ksa'], ['united states', 'usa'], ['america', 'usa'], ['philippines', 'phillippines'], ['u s a', 'usa'], ['u a e', 'uae']];
   const lc = s => String(s == null ? '' : s).toLowerCase();
   const norm = s => ' ' + lc(s).replace(/&amp;/g, ' and ').replace(/&/g, ' and ').replace(/[^a-z0-9]+/g, ' ').trim() + ' ';
@@ -94,6 +94,7 @@
   }
   function fixTypos(lib, q) {
     const v = vocabFor(lib), changed = [];
+    q = String(q).replace(/([A-Za-z])[;:,`.]+(?=[A-Za-z])/g, '$1');
     const out = String(q).replace(/[A-Za-z]{3,}/g, w => {
       const l = w.toLowerCase(); if (v.has(l) || v.has(stem(l)) || v.has(l + 's')) return w;
       const lim = l.length >= 8 ? 2 : l.length >= 5 ? 2 : 1; let best = null, bd = lim + 1, bc = 0;
@@ -138,7 +139,7 @@
       P.inds.forEach(n => {
         const apps = D.apps.filter(a => a.industry === n && !/^General \(/.test(a.name)), ids = new Set(D.apps.filter(a => a.industry === n).map(a => a.id)), list = D.items.filter(i => i.a.some(a => ids.has(a)));
         out.push('**' + n + '**');
-        if (apps.length) { out.push('- Applications listed (' + apps.length + '):'); apps.slice(0, 40).forEach(a => out.push('  - ' + a.name)); if (apps.length > 40) out.push('  - …and ' + (apps.length - 40) + ' more'); } else out.push('- No specific applications listed.');
+        if (apps.length) { out.push('- Applications listed (' + apps.length + '):'); (ALL ? apps : apps.slice(0, 40)).forEach(a => out.push('  - ' + a.name)); if (!ALL && apps.length > 40) out.push('  - …and ' + (apps.length - 40) + ' more'); } else out.push('- No specific applications listed.');
         out.push(list.length ? plural(list.length, D.label) + ' linked to this industry:' : '- No ' + D.label + ' is linked to ' + n + ' in the Library yet. An admin can link them on each ' + D.label + '.');
         if (list.length) out.push(...listItems(list, 25));
       });
@@ -194,6 +195,17 @@
       out.push(plural(set.length, D.label) + ' sold ' + who + (set.length ? ':' : '.')); out.push(...listItems(set, 30)); return out.join('\n');
     }
 
+    // overview: which industries / categories do we have
+    if (/industr|sector/.test(ql) && !P.inds.length && !P.rest.length) {
+      const names = uniq(D.apps.map(a => a.industry));
+      out.push('The Library has ' + names.length + ' industries:');
+      names.forEach(n => { const ap = D.apps.filter(a => a.industry === n && !/^General \(/.test(a.name)), ids = new Set(D.apps.filter(a => a.industry === n).map(a => a.id)); out.push('- **' + n + '**'); out.push('  - ' + plural(ap.length, 'application') + ' · ' + plural(D.items.filter(i => i.a.some(x => ids.has(x))).length, D.label) + ' linked'); });
+      out.push('Ask about one, for example: "What do we sell to ' + names[0] + '?"'); return out.join('\n');
+    }
+    if (/categor|kinds? of|types? of/.test(ql) && !P.rest.length) {
+      const cats = byCat(D.items); out.push('The Library has ' + cats.size + ' categories of ' + D.label + 's:');
+      cats.forEach((list, c) => out.push('- **' + c + '** (' + list.length + ')')); return out.join('\n');
+    }
     // overview questions
     if (/team|region|countr|market/.test(ql)) { out.push('The Library has ' + plural(teamsOf(D).length, 'team') + ':'); teamsOf(D).forEach(t => { out.push('- **' + short(t) + '** (' + plural(colsOf(D, t).length, 'country') + ')'); out.push('  - ' + join(colsOf(D, t).map(c => c.name))); }); return out.join('\n'); }
     if (howMany) return 'The Library has ' + plural(D.items.length, D.label) + ' in ' + plural(uniq(D.items.map(i => i.cat)).length, 'category') + ', sold by ' + plural(teamsOf(D).length, 'team') + '; ' + D.items.filter(i => !i.c.length).length + ' are not sold by any team yet.';
