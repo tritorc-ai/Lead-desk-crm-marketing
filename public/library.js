@@ -27,12 +27,14 @@
   // ---------------------------------------------------------------- what sells where
   const soldCols = it => { const s = new Set(it.c); return K().cols.filter(c => s.has(c.id)); };
   let _ids = null; const indIds = () => _ids || (_ids = new Set(K().apps.filter(a => L.inds.has(a.industry)).map(a => a.id)));
+  let _am = null; const appText = () => _am || (_am = new Map(K().apps.map(a => [a.id, lc(a.industry + ' ' + a.name)])));
   const matches = it => {
     if (L.cat && it.cat !== L.cat) return false;
     if (L.teams.size && !K().cols.some(c => L.teams.has(c.team) && it.c.includes(c.id))) return false;
     if (L.inds.size) { const ids = indIds(); if (!it.a.some(a => ids.has(a))) return false; }
-    const q = lc(L.q); if (!q) return true;
-    return lc(it.cat + ' ' + it.name + ' ' + it.sku).includes(q) || soldCols(it).some(c => lc(c.name + ' ' + c.team).includes(q));
+    const toks = lc(L.q).split(/\s+/).filter(Boolean); if (!toks.length) return true;
+    const am = appText(), hay = lc(it.cat + ' ' + it.name + ' ' + (it.sku || '') + ' ' + (it.hsn || '')) + ' ' + soldCols(it).map(c => lc(c.name + ' ' + c.team)).join(' ') + ' ' + it.a.map(id => am.get(id) || '').join(' ');
+    return toks.every(t => hay.includes(t));
   };
   const chip = (t, cls) => `<span class="lb-chip ${cls || ''}">${esc(t)}</span>`;
   function teamChips(it) {
@@ -120,19 +122,19 @@
     return `<div class="ms" data-ms="${key}"><button type="button" class="ms-b${set.size ? ' on' : ''}" data-msb="${key}">${label}${set.size ? ' <b>' + set.size + '</b>' : ''} <span>▾</span></button>${open ? '<div class="ms-p">' + opts.map(o => `<label><input type="checkbox" data-msv="${esc(o)}" data-msk="${key}"${set.has(o) ? ' checked' : ''}>${esc(o.replace(/ Team$/, ''))}</label>`).join('') + '<div class="ms-f"><a href="#" data-msclr="' + key + '">Clear</a><a href="#" data-msdone>Done</a></div></div>' : ''}</div>`;
   }
   function chipsHTML() {
-    const t = [...L.teams], i = [...L.inds]; if (!t.length && !i.length && !L.cat) return '';
+    const t = [...L.teams], i = [...L.inds]; if (!t.length && !i.length && !L.cat && !L.q.trim()) return '';
     const c = (k, v, cls) => `<span class="fchip ${cls}">${esc(String(v).replace(/ Team$/, ''))}<a href="#" data-rm="${k}" data-v="${esc(v)}" title="Remove">×</a></span>`;
-    return `<div class="lb-fchips"><span class="mut">Showing:</span>${t.map(v => c('teams', v, 'ft')).join('')}${i.map(v => c('inds', v, 'fi')).join('')}${L.cat ? c('cat', L.cat, 'fc') : ''}<a href="#" data-clrall>Clear all</a></div>`;
+    return `<div class="lb-fchips"><span class="mut"><b>${K().items.filter(matches).length}</b> of ${K().items.length} ${kw(L.kind)}s match:</span>${L.q.trim() ? c('q', '“' + L.q.trim() + '”', 'fq') : ''}${t.map(v => c('teams', v, 'ft')).join('')}${i.map(v => c('inds', v, 'fi')).join('')}${L.cat ? c('cat', L.cat, 'fc') : ''}<a href="#" data-clrall>Clear all</a></div>`;
   }
   function draw() {
-    _ids = null; const box = $('lib'), lib = L.lib, k = K(), adm = isAdmin();
+    _ids = null; _am = null; const box = $('lib'), lib = L.lib, k = K(), adm = isAdmin();
     const views = [['item', 'What sells where'], ['team', 'By team'], ['country', 'By country'], ['industry', 'By industry'], ['erp', 'ERP names']];
     const body = { item: viewItem, team: viewTeam, country: viewCountry, industry: viewIndustry, erp: viewErp }[L.view]();
     const cats = uniq(k.items.map(i => i.cat)), notSold = k.items.filter(i => !i.c.length).length;
     box.innerHTML = `<div class="lb-head"><div class="lb-title"><div><h2>${L.kind === 'p' ? 'Product' : 'Service'} Sales Coverage</h2><p class="mut" style="margin:0">Overview of which ${kw(L.kind)}s are sold across teams and regions. ${adm ? 'You are an admin: you can change the mix.' : 'Only an admin can change it.'}${lib.updated ? ' Last changed ' + esc(new Date(lib.updated).toLocaleDateString()) + ' by ' + esc(lib.updatedBy || '?') + '.' : ''}</p></div></div>
       <div class="lb-act"><span class="lb-badge">${k.items.length} ${L.kind === 'p' ? 'Products' : 'Services'}</span><button type="button" id="lbAskBtn" class="${L.ask.open ? '' : 'g'}">✦ Ask the Library</button>${adm ? `<button type="button" id="lbAdd" class="g">+ Add a ${kw(L.kind)}</button><button type="button" id="lbManage" class="g">⚙ Manage the Library</button>` : ''}</div></div>
       <div class="lb-top"><div class="lb-kpis"><div class="lb-kpi"><span class="ki b">▣</span><div><span>${L.kind === 'p' ? 'Products' : 'Services'}</span><b>${k.items.length}</b></div></div><div class="lb-kpi"><span class="ki g">👥</span><div><span>Teams</span><b>${teamsOf().length}</b></div></div><div class="lb-kpi"><span class="ki r">⊘</span><div><span>Not Sold</span><b>${notSold}</b></div></div></div>
-        <div class="lb-flt"><input type="search" id="lbQ" placeholder="Search ${kw(L.kind)}, team or country…" value="${esc(L.q)}"><select id="lbCat"><option value="">All Categories</option>${cats.map(c => `<option${c === L.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>${msHTML('teams', 'Teams', teamsOf(), L.teams)}${msHTML('inds', 'Industries', indsOf(), L.inds)}</div></div>${chipsHTML()}
+        <div class="lb-flt"><input type="search" id="lbQ" placeholder="Search ${kw(L.kind)}s, codes, teams, countries, industries or applications…" value="${esc(L.q)}"><select id="lbCat"><option value="">All Categories</option>${cats.map(c => `<option${c === L.cat ? ' selected' : ''}>${esc(c)}</option>`).join('')}</select>${msHTML('teams', 'Teams', teamsOf(), L.teams)}${msHTML('inds', 'Industries', indsOf(), L.inds)}</div></div>${chipsHTML()}
       <div class="lb-bar"><div class="seg" id="lbKind"><button type="button" data-k="p" class="${L.kind === 'p' ? 'on' : ''}">Products ${lib.products.length}</button><button type="button" data-k="s" class="${L.kind === 's' ? 'on' : ''}">Services ${lib.services.length}</button></div>
         <div class="seg" id="lbView">${views.map(v => `<button type="button" data-v="${v[0]}" class="${L.view === v[0] ? 'on' : ''}">${v[1]}</button>`).join('')}</div></div>
       <div id="lbBody">${body}</div>`;
@@ -152,8 +154,8 @@
     };
     fl.onchange = e => { const c = e.target.closest('[data-msv]'); if (!c) return; const set = c.dataset.msk === 'teams' ? L.teams : L.inds; c.checked ? set.add(c.dataset.msv) : set.delete(c.dataset.msv); draw(); };
     const fc = box.querySelector('.lb-fchips'); if (fc) fc.onclick = e => {
-      const r = e.target.closest('[data-rm]'); if (r) { e.preventDefault(); const k = r.dataset.rm; if (k === 'cat') L.cat = ''; else (k === 'teams' ? L.teams : L.inds).delete(r.dataset.v); return draw(); }
-      if (e.target.closest('[data-clrall]')) { e.preventDefault(); L.teams.clear(); L.inds.clear(); L.cat = ''; draw(); }
+      const r = e.target.closest('[data-rm]'); if (r) { e.preventDefault(); const k = r.dataset.rm; if (k === 'cat') L.cat = ''; else if (k === 'q') L.q = ''; else (k === 'teams' ? L.teams : L.inds).delete(r.dataset.v); return draw(); }
+      if (e.target.closest('[data-clrall]')) { e.preventDefault(); L.teams.clear(); L.inds.clear(); L.cat = ''; L.q = ''; draw(); }
     };
     box.querySelector('#lbAskBtn').onclick = () => { L.ask.open = !L.ask.open; syncAsk(); };
     const mg = box.querySelector('#lbManage'); if (mg) mg.onclick = () => openManage();
