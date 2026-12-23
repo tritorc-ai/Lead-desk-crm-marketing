@@ -269,17 +269,17 @@
   document.addEventListener('click', e => { if (e.target.closest('#tabs')) setTimeout(() => { const p = $('libAskPanel'); if (p && S.tab !== 'lib') p.hidden = true; else if (p && S.tab === 'lib' && L.ask.open) syncAsk(); }, 0); });
 
   // ---------------------------------------------------------------- one product / service (read for all, edit for admin)
-  function openItem(id) {
-    const k = K(), it = k.items.find(x => x.id === id); if (!it) return;
+  function openItem(id, draft) { // draft = a new, not yet saved item (Add a product)
+    const k = K(), it = draft || k.items.find(x => x.id === id); if (!it) return;
     const adm = isAdmin(), dis = adm ? '' : ' disabled', d = $('dlg'), sc = new Set(it.c), sa = new Set(it.a);
     d.classList.remove('fl-drawer', 'ev-drawer'); d.style.width = 'min(900px,96vw)'; d.oncancel = null; delete d.dataset.dirty;
     const teamBlock = t => { const cs = colsOfTeam(t); return `<div class="lb-tb"><div class="lb-th"><b>${esc(t)}</b> <span class="mut" data-cnt>${cs.filter(c => sc.has(c.id)).length}/${cs.length}</span>${adm ? ` <a href="#" data-all="${esc(t)}">all</a> · <a href="#" data-none="${esc(t)}">none</a>` : ''}</div><div class="lb-cks">${cs.map(c => `<label class="chk"><input type="checkbox" data-c="${esc(c.id)}" data-team="${esc(t)}"${sc.has(c.id) ? ' checked' : ''}${dis}>${esc(c.name)}</label>`).join('')}</div></div>`; };
     const indBlock = n => { const as = k.apps.filter(a => a.industry === n); return `<details class="lb-tb"${as.some(a => sa.has(a.id)) ? ' open' : ''}><summary><b>${esc(n)}</b> <span class="mut">${as.filter(a => sa.has(a.id)).length}/${as.length}</span></summary><div class="lb-cks">${as.map(a => `<label class="chk"><input type="checkbox" data-a="${esc(a.id)}"${sa.has(a.id) ? ' checked' : ''}${dis}>${esc(/^General \(/.test(a.name) ? 'General' : a.name)}</label>`).join('')}</div></details>`; };
-    d.innerHTML = `<div class="dh"><div class="hrow"><h2>${esc(it.name)}</h2></div><div class="meta"><span class="pill">${esc(it.cat)}</span>${it.sku ? `<span class="pill">${esc(it.sku)}</span>` : ''}<span class="pill">${L.kind === 'p' ? 'Product' : 'Service'}</span></div></div>
-      <div class="db">${adm ? `<div class="fg"><label>Name<input id="liName" value="${esc(it.name)}"></label><label>Category<input id="liCat" value="${esc(it.cat)}" list="liCats"></label><label>Code / SKU<input id="liSku" value="${esc(it.sku || '')}"></label></div><datalist id="liCats">${uniq(k.items.map(x => x.cat)).map(c => `<option value="${esc(c)}">`).join('')}</datalist>` : ''}
+    d.innerHTML = `<div class="dh"><div class="hrow"><h2>${draft ? 'Add a ' + kw(L.kind) : esc(it.name)}</h2></div><div class="meta">${draft ? `<span class="mut">Fill the name, then tick the countries and industries. Nothing is saved until you press Add.</span>` : `<span class="pill">${esc(it.cat)}</span>${it.sku ? `<span class="pill">${esc(it.sku)}</span>` : ''}<span class="pill">${L.kind === 'p' ? 'Product' : 'Service'}</span>`}</div></div>
+      <div class="db">${adm ? `<div class="fg"><label>Name${draft ? ' <span class="mut">(required)</span>' : ''}<input id="liName" value="${esc(it.name)}" placeholder="${draft ? 'e.g. Hydraulic Torque Wrench - New Model' : ''}"></label><label>Category<input id="liCat" value="${esc(it.cat)}" list="liCats"></label><label>Code / SKU<input id="liSku" value="${esc(it.sku || '')}"></label></div><datalist id="liCats">${uniq(k.items.map(x => x.cat)).map(c => `<option value="${esc(c)}">`).join('')}</datalist>` : ''}
         <h4>Where it is sold, by team and country</h4>${teamsOf().map(teamBlock).join('')}
         <h4>Industries and applications</h4><input type="search" id="liIq" class="li-q" placeholder="Search an industry or application…" autocomplete="off"><div id="liInds">${indsOf().map(indBlock).join('')}</div><p class="mut" id="liNone" hidden>No industry or application matches.</p></div>
-      <div class="df">${adm ? '<button type="button" id="liSave">Save</button>' : ''}<button type="button" class="g" id="liClose">Close</button><span class="grow"></span>${adm ? '<button type="button" class="d" id="liDel">Delete</button>' : ''}</div>`;
+      <div class="df">${adm ? `<button type="button" id="liSave">${draft ? 'Add' : 'Save'}</button>` : ''}<button type="button" class="g" id="liClose">Close</button><span class="grow"></span>${adm && !draft ? '<button type="button" class="d" id="liDel">Delete</button>' : ''}</div>`;
     d.querySelector('#liClose').onclick = () => d.close();
     (function indSearch() {
       const q = d.querySelector('#liIq'); if (!q) return; const blocks = [...d.querySelectorAll('#liInds details')];
@@ -302,14 +302,21 @@
         const nc = [...d.querySelectorAll('[data-c]:checked')].map(c => c.dataset.c), na = [...d.querySelectorAll('[data-a]:checked')].map(c => c.dataset.a);
         const name = d.querySelector('#liName').value.trim(); if (!name) return toast('The name cannot be empty', 'warn');
         const nm = id => (k.cols.find(c => c.id === id) || {}).name || id, add = nc.filter(x => !sc.has(x)).map(nm), rem = it.c.filter(x => !nc.includes(x)).map(nm);
+        if (draft) {
+          const cat = d.querySelector('#liCat').value.trim(); if (!cat) return toast('Please choose or type a category', 'warn');
+          Object.assign(it, { name, cat, sku: d.querySelector('#liSku').value.trim(), c: nc, a: na }); k.items.push(it);
+          const cn = nc.map(nm), ind = uniq(na.map(x => (k.apps.find(a => a.id === x) || {}).industry).filter(Boolean));
+          if (await persist('Added ' + kw(L.kind) + ' ' + name + (cn.length ? ', sold in ' + cn.join(', ') : ', not sold anywhere yet') + (ind.length ? '; industries: ' + ind.join(', ') : ''))) { d.close(); draw(); } else k.items.splice(k.items.indexOf(it), 1);
+          return;
+        }
         const old = JSON.stringify([it.name, it.cat, it.sku, it.c, it.a]);
         it.name = name; it.cat = d.querySelector('#liCat').value.trim() || it.cat; it.sku = d.querySelector('#liSku').value.trim(); it.c = nc; it.a = na;
         if (old === JSON.stringify([it.name, it.cat, it.sku, it.c, it.a])) return d.close();
         if (await persist(name + ': ' + (add.length ? 'added ' + add.join(', ') + '. ' : '') + (rem.length ? 'removed ' + rem.join(', ') + '. ' : '') + 'details/applications updated')) { d.close(); draw(); }
       };
-      d.querySelector('#liDel').onclick = async () => { if (!confirm('Delete "' + it.name + '" from the Library?')) return; const i = k.items.indexOf(it); k.items.splice(i, 1); if (await persist('Deleted ' + it.name)) { d.close(); draw(); } };
+      if (!draft) d.querySelector('#liDel').onclick = async () => { if (!confirm('Delete "' + it.name + '" from the Library?')) return; const i = k.items.indexOf(it); k.items.splice(i, 1); if (await persist('Deleted ' + it.name)) { d.close(); draw(); } };
     }
-    d.showModal();
+    d.showModal(); if (draft) { const n = d.querySelector('#liName'); if (n) n.focus(); }
   }
 
   // ---------------------------------------------------------------- admin: Manage the Library (a pop-up with tabs) and small forms instead of prompt boxes
@@ -356,7 +363,7 @@
     const k = K(), newId = p => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 5); let note = '';
     if (m === 'editItem') return openItem(id);
     if (m === 'pickInd') { L.mind = t; L.mq = ''; return mgDraw(); }
-    if (m === 'addItem') { const cats = uniq(k.items.map(i => i.cat)); const v = await askForm('Add a ' + kw(L.kind), [{ k: 'name', label: 'Name', req: 1 }, { k: 'cat', label: 'Category', hint: '(pick one or type a new one)', list: cats, value: cats[0] || '', req: 1 }, { k: 'sku', label: 'Code / SKU', hint: '(optional)' }], 'Add'); if (!v) return; const it = { id: newId(L.kind), cat: v.cat, name: v.name, link: '', hsn: '', sku: v.sku, c: [], a: [] }; k.items.push(it); note = 'Added ' + kw(L.kind) + ' ' + v.name; if (await persist(note)) { draw(); openItem(it.id); } return; }
+    if (m === 'addItem') { const cats = uniq(k.items.map(i => i.cat)); openItem(null, { id: newId(L.kind), cat: cats[0] || '', name: '', link: '', hsn: '', sku: '', c: [], a: [] }); return; }
     else if (m === 'renTeam') { const v = await askForm('Rename team', [{ k: 'n', label: 'Team name', value: t, req: 1 }]); if (!v || v.n === t) return; k.cols.forEach(c => { if (c.team === t) c.team = v.n; }); note = 'Renamed team ' + t + ' to ' + v.n; }
     else if (m === 'addCountry') { const v = await askForm('Add a country to ' + t, [{ k: 'n', label: 'Country', req: 1 }], 'Add'); if (!v) return; k.cols.push({ id: newId('c'), team: t, name: v.n }); note = 'Added ' + v.n + ' to ' + t; }
     else if (m === 'renCol') { const c = k.cols.find(x => x.id === id), v = await askForm('Rename country', [{ k: 'n', label: 'Country', value: c.name, req: 1 }]); if (!v || v.n === c.name) return; note = 'Renamed ' + c.name + ' to ' + v.n; c.name = v.n; }
